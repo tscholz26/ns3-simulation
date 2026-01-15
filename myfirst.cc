@@ -65,6 +65,9 @@ main(int argc, char* argv[])
     clientApps.Start(Seconds(2));
     clientApps.Stop(Seconds(10));
 
+    AsciiTraceHelper ascii;
+    pointToPoint.EnableAsciiAll(ascii.CreateFileStream("myfirst.tr"));
+
     Simulator::Run();
     Simulator::Destroy();
     return 0;
