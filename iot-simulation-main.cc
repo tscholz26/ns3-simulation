@@ -21,7 +21,52 @@ main(int argc, char* argv[])
  
     CommandLine cmd(__FILE__);
     cmd.AddValue("nIoT", "Number of IoT devices", nIoT);
-
+    
     cmd.Parse(argc,argv);
 
+
+    //Create routers: Index 0=WiFi, 1=ISP
+    NodeContainer routers;
+    routers.Create(2)
+
+    PointToPointHelper routerLink;
+    routerHelper.SetDeviceAttribute("DataRate", StringValue("10Gbps"));
+    routerHelper.SetChannelAttribute("Delay", StringValue("3ms"));
+
+
+    //Create 2 Bulk and {nIoT} IoT-Devices
+    NodeContainer clients;
+    clients.Create(nIoT + 2);
+
+
+    //Create servers accordingly
+    NodeContainer servers;
+    servers.Create(nIoT + 2);
+
+
+    //Todo: setup wifi network
+
+
+    //Add ISP router + servers to CSMA Network
+    NodeContainer csmaNodes;
+    csmaNodes.Add(routers.Get(1));
+    csmaNodes.Add(servers);
+
+
+    //Install CSMA devices on selected nodes
+    CsmaHelper csma;
+    csma.SetChannelAttribute("DataRate", StringValue("20Gbps"));
+    //Todo?: hier noch delay einfuegen?
+
+    NetDeviceContainer csmaDevices;
+    csmaDevices = csma.Install(csmaNodes);
+
+
+
+
+
+    Simulator::Stop(Seconds(110));
+    Simulator::Run();
+    Simulator::Destroy();
+    return 0;
 }
