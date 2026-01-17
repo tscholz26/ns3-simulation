@@ -16,6 +16,10 @@ NS_LOG_COMPONENT_DEFINE("IoTSimulation");
 int
 main(int argc, char* argv[])
 {
+    //for testing purposes only
+    LogComponentEnable("BulkSendApplication", LOG_LEVEL_INFO);
+    LogComponentEnable("PacketSink", LOG_LEVEL_INFO);
+    LogComponentEnable("IoTSimulation", LOG_LEVEL_INFO);
 
     uint32_t nIoT = 2;
  
@@ -133,11 +137,11 @@ main(int argc, char* argv[])
     Ipv4GlobalRoutingHelper::PopulateRoutingTables();
 
 
-    //Configure TCP Sinks Application on all servers
+    //Install TCP Sink Application on all servers
     uint16_t basePort = 9000;
     ApplicationContainer serverApps;
 
-    for (uint16_t i = 0; i < (nIoT + 2); ++i) {
+    for (uint32_t i = 0; i < (nIoT + 2); ++i) {
         //Note: csmaInterfaces[0] = ISP Router
         Address sinkAddress(InetSocketAddress(csmaInterfaces.GetAddress(i+1), basePort + i));
 
@@ -149,6 +153,25 @@ main(int argc, char* argv[])
 
         serverApps.Add(app);
     }
+
+
+    //Install Bulk Application on nBulk nodes (default: 2)
+    uint32_t nBulk = 2;
+    ApplicationContainer bulkApps;
+    //ToDo: bulk apps nutzen IMMER cubic
+
+    for (uint32_t i = 0; i < nBulk; ++i) {
+        Address serverAddress(InetSocketAddress(csmaInterfaces.GetAddress(i + 1), basePort + i));
+
+        BulkSendHelper bulkHelper("ns3::TcpSocketFactory", serverAddress);
+        bulkHelper.SetAttribute("MaxBytes", UintegerValue(0));  //0 = unlimited
+
+        ApplicationContainer app = bulkHelper.Install(clients.Get(i)); //Bulk nodes = clients[0..nBulk-1]
+        app.Start(Seconds(0.0));
+        app.Stop(Seconds(110.0));
+
+        bulkApps.Add(app);
+    }    
 
 
 
