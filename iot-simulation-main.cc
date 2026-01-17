@@ -112,7 +112,7 @@ main(int argc, char* argv[])
     stack.Install(csmaNodes);
 
 
-    //Configure adress space
+    //Configure address space
     //Note: routers have 2 devices each, one for p2p link and one in their corresponding network
     Ipv4AddressHelper address;
 
@@ -133,10 +133,33 @@ main(int argc, char* argv[])
     Ipv4GlobalRoutingHelper::PopulateRoutingTables();
 
 
+    //Configure TCP Sinks Application on all servers
+    uint16_t basePort = 9000;
+    ApplicationContainer serverApps;
 
+    for (uint16_t i = 0; i < (nIoT + 2); ++i) {
+        //Note: csmaInterfaces[0] = ISP Router
+        Address sinkAddress(InetSocketAddress(csmaInterfaces.GetAddress(i+1), basePort + i));
+
+        PacketSinkHelper sinkHelper("ns3::TcpSocketFactory", sinkAddress);
+
+        ApplicationContainer app = sinkHelper.Install(servers.Get(i));
+        app.Start(Seconds(0.0));
+        app.Stop(Seconds(110.0));
+
+        serverApps.Add(app);
+    }
+
+
+
+
+    std::cout << "\n\n----------Successfully compiled iot-simulation-main.cc!----------\n";
 
     Simulator::Stop(Seconds(110));
     Simulator::Run();
     Simulator::Destroy();
+
+    std::cout << "\n\n----------Finished simulating iot-simulation-main.cc!----------\n";
+
     return 0;
 }
