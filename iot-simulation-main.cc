@@ -21,7 +21,8 @@ main(int argc, char* argv[])
  
     CommandLine cmd(__FILE__);
     cmd.AddValue("nIoT", "Number of IoT devices", nIoT);
-    
+    //Todo: add cmd line arg for cubic/bbr selection
+
     cmd.Parse(argc,argv);
 
 
@@ -44,7 +45,36 @@ main(int argc, char* argv[])
     servers.Create(nIoT + 2);
 
 
-    //Todo: setup wifi network
+    //Create WiFi Connection Channel
+    YansWifiChannelHelper channel = YansWifiChannelHelper::Default();
+    YansWifiPhyHelper phy;
+    phy.SetChannel(channel.Create())
+
+    phy.Set("Antennas", UintegerValue(2));
+    phy.Set("ChannelSettings", StringValue("{0, 0, BAND_5GHZ, 0}"));
+
+
+    //Wifi Mac Helper for MAC parameters
+    WifiMacHelper mac;
+    Ssid ssid = Ssid("ns-3-ssid");
+
+
+    //Wifi helper
+    WifiHelper wifi;
+    wifi.SetStandard(WIFI_STANDARD_80211ax);
+
+
+    //Install WiFi Devices with MAC and PHY layers we just created
+    NodeContainer wifiRouterNode = routers.Get(0);
+    
+    NetDeviceContainer staDevices;
+    mac.SetType("ns3::StaWifiMac", "Ssid", SsidValue(ssid), "ActiveProbing", BooleanValue(false));
+    staDevices = wifi.Install(phy, mac, clients);
+
+    NetDeviceContainer apDevices;
+    mac.SetType("ns3::ApWifiMac", "Ssid", SsidValue(ssid));
+    apDevices = wifi.Install(phy, mac, wifiRouterNode);
+
 
 
     //Add ISP router + servers to CSMA Network
@@ -56,7 +86,7 @@ main(int argc, char* argv[])
     //Install CSMA devices on selected nodes
     CsmaHelper csma;
     csma.SetChannelAttribute("DataRate", StringValue("20Gbps"));
-    //Todo?: hier noch delay einfuegen?
+    //Todo?: hier noch delay einfuegen, um es realistisch zu machen?
 
     NetDeviceContainer csmaDevices;
     csmaDevices = csma.Install(csmaNodes);
