@@ -1,3 +1,5 @@
+#include "iot-application.h"
+
 #include "ns3/core-module.h"
 #include "ns3/point-to-point-module.h"
 #include "ns3/network-module.h"
@@ -17,9 +19,9 @@ int
 main(int argc, char* argv[])
 {
     //for testing purposes only
-    LogComponentEnable("BulkSendApplication", LOG_LEVEL_INFO);
-    LogComponentEnable("PacketSink", LOG_LEVEL_INFO);
-    LogComponentEnable("TcpSocketBase", LOG_LEVEL_INFO);
+    //LogComponentEnable("BulkSendApplication", LOG_LEVEL_INFO);
+    //LogComponentEnable("PacketSink", LOG_LEVEL_INFO);
+    //LogComponentEnable("TcpSocketBase", LOG_LEVEL_INFO);
     LogComponentEnable("TcpCubic", LOG_LEVEL_INFO);
     LogComponentEnable("TcpBbr", LOG_LEVEL_INFO);
     LogComponentEnable("IoTSimulation", LOG_LEVEL_INFO);
@@ -147,7 +149,7 @@ main(int argc, char* argv[])
 
 
     //Install TCP Sink Application on all servers
-    uint16_t basePort = 9000;
+    uint32_t basePort = 9000;
     ApplicationContainer serverApps;
 
     for (uint32_t i = 0; i < (nIoT + nBulk); ++i) {
@@ -184,8 +186,6 @@ main(int argc, char* argv[])
         bulkApps.Add(app);
     }   
     
-    
-    //Install Applications on IoT Clients
 
     //Check if IoT Clients should be configured to use BBR
     //If not, the CUBIC configuration from earlier on will stay in place
@@ -193,6 +193,27 @@ main(int argc, char* argv[])
         Config::SetDefault("ns3::TcpL4Protocol::SocketType", StringValue("ns3::TcpBbr"));
         Config::SetDefault("ns3::TcpBbr::RttWindowLength", TimeValue(Seconds(2)));
         Config::SetDefault("ns3::TcpBbr::BwWindowLength", UintegerValue(60));
+    }
+
+    
+    //Install Applications on IoT Clients
+    ApplicationContainer iotApps;
+
+    for (uint32_t i = nBulk ; i < nIoT + nBulk; ++i) {
+        Address destAddress(InetSocketAddress(csmaInterfaces.GetAddress(i + 1), basePort + i)); //i+1 because ISP router has index 0
+
+        //Create new app
+        Ptr<IotApplication> app = CreateObject<IotApplication>();
+        app->Setup(destAddress, 65*1024, Seconds(1.5));
+
+        //Associate IoT node with it
+        clients.Get(i)->AddApplication(app);
+
+        //Set Start and Stop time
+        app->SetStartTime(Seconds(0.0));
+        app->SetStopTime(Seconds(110.0));
+        
+        iotApps.Add(app);
     }
 
 
