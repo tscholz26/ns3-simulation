@@ -19,16 +19,25 @@ main(int argc, char* argv[])
     //for testing purposes only
     LogComponentEnable("BulkSendApplication", LOG_LEVEL_INFO);
     LogComponentEnable("PacketSink", LOG_LEVEL_INFO);
+    LogComponentEnable("TcpSocketBase", LOG_LEVEL_INFO);
+    LogComponentEnable("TcpCubic", LOG_LEVEL_INFO);
+    LogComponentEnable("TcpBbr", LOG_LEVEL_INFO);
     LogComponentEnable("IoTSimulation", LOG_LEVEL_INFO);
+    
 
     uint32_t nIoT = 2;
+    uint32_t nBulk = 2;
+    std::string tcpTypeIoT = "cubic";
  
     CommandLine cmd(__FILE__);
     cmd.AddValue("nIoT", "Number of IoT devices", nIoT);
-    //Todo: add cmd line arg for cubic/bbr selection
-
+    cmd.AddValue("tcpTypeIoT", "cubic or bbr", tcpTypeIoT);
     cmd.Parse(argc,argv);
 
+    RngSeedManager::SetSeed(2605);
+    RngSeedManager::SetRun(1);
+
+    Config::SetDefault("ns3::TcpSocket::SndBufSize", UintegerValue(100 * 1024 * 1024));
 
     //Create router nodes: Index 0=WiFi, 1=ISP
     NodeContainer routers;
@@ -45,12 +54,12 @@ main(int argc, char* argv[])
 
     //Create 2 Bulk and {nIoT} IoT-Devices
     NodeContainer clients;
-    clients.Create(nIoT + 2);
+    clients.Create(nIoT + nBulk);
 
 
     //Create servers accordingly
     NodeContainer servers;
-    servers.Create(nIoT + 2);
+    servers.Create(nIoT + nBulk);
 
 
 
@@ -141,7 +150,7 @@ main(int argc, char* argv[])
     uint16_t basePort = 9000;
     ApplicationContainer serverApps;
 
-    for (uint32_t i = 0; i < (nIoT + 2); ++i) {
+    for (uint32_t i = 0; i < (nIoT + nBulk); ++i) {
         //Note: csmaInterfaces[0] = ISP Router
         Address sinkAddress(InetSocketAddress(csmaInterfaces.GetAddress(i+1), basePort + i));
 
@@ -155,13 +164,15 @@ main(int argc, char* argv[])
     }
 
 
+
+    //Use CUBIC for all TCP Sockets created from now on
+    Config::SetDefault("ns3::TcpL4Protocol::SocketType", StringValue("ns3::TcpCubic"));
+
     //Install Bulk Application on nBulk nodes (default: 2)
-    uint32_t nBulk = 2;
     ApplicationContainer bulkApps;
-    //ToDo: bulk apps nutzen IMMER cubic
 
     for (uint32_t i = 0; i < nBulk; ++i) {
-        Address serverAddress(InetSocketAddress(csmaInterfaces.GetAddress(i + 1), basePort + i));
+        Address serverAddress(InetSocketAddress(csmaInterfaces.GetAddress(i + 1), basePort + i)); //i+1 because Router has index 0
 
         BulkSendHelper bulkHelper("ns3::TcpSocketFactory", serverAddress);
         bulkHelper.SetAttribute("MaxBytes", UintegerValue(0));  //0 = unlimited
@@ -171,14 +182,25 @@ main(int argc, char* argv[])
         app.Stop(Seconds(110.0));
 
         bulkApps.Add(app);
-    }    
+    }   
+    
+    
+    //Install Applications on IoT Clients
+
+    //Check if IoT Clients should be configured to use BBR
+    //If not, the CUBIC configuration from earlier on will stay in place
+    if (tcpTypeIoT == "bbr") {
+        Config::SetDefault("ns3::TcpL4Protocol::SocketType", StringValue("ns3::TcpBbr"));
+        Config::SetDefault("ns3::TcpBbr::RttWindowLength", TimeValue(Seconds(2)));
+        Config::SetDefault("ns3::TcpBbr::BwWindowLength", UintegerValue(60));
+    }
 
 
 
 
     std::cout << "\n\n----------Successfully compiled iot-simulation-main.cc!----------\n";
 
-    Simulator::Stop(Seconds(110));
+    Simulator::Stop(Seconds(110.0));
     Simulator::Run();
     Simulator::Destroy();
 
