@@ -26,13 +26,17 @@ main(int argc, char* argv[])
     cmd.Parse(argc,argv);
 
 
-    //Create routers: Index 0=WiFi, 1=ISP
+    //Create router nodes: Index 0=WiFi, 1=ISP
     NodeContainer routers;
     routers.Create(2)
 
     PointToPointHelper routerLink;
     routerHelper.SetDeviceAttribute("DataRate", StringValue("10Gbps"));
     routerHelper.SetChannelAttribute("Delay", StringValue("3ms"));
+
+    //Install router devices
+    NetDeviceContainer routerDevices;
+    routerDevices = routerHelper.Install(routers);
 
 
     //Create 2 Bulk and {nIoT} IoT-Devices
@@ -45,6 +49,7 @@ main(int argc, char* argv[])
     servers.Create(nIoT + 2);
 
 
+    
     //Create WiFi Connection Channel
     YansWifiChannelHelper channel = YansWifiChannelHelper::Default();
     YansWifiPhyHelper phy;
@@ -91,6 +96,35 @@ main(int argc, char* argv[])
     NetDeviceContainer csmaDevices;
     csmaDevices = csma.Install(csmaNodes);
 
+
+
+    //Install Protocol Stack on all devices
+    //Node: WiFi Router = wifiRouterNode, ISP Router is included in csmaNodes
+    InternetStackHelper stack;
+    stack.Install(clients);
+    stack.Install(wifiRouterNode);
+    stack.Install(csmaNodes);
+
+
+    //Configure adress space
+    //Note: routers have 2 devices each, one for p2p link and one in their corresponding network
+    Ipv4AddressHelper address;
+
+    address.SetBase("10.1.1.0", "255.255.255.0");
+    Ipv4InterfaceContainer routerInterfaces;
+    routerInterfaces = address.Assign(routerDevices);
+
+    address.SetBase("10.1.2.0", "255.255.255.0");
+    Ipv4InterfaceContainer csmaInterfaces;
+    csmaInterfaces = address.Assign(csmaDevices);
+
+    address.SetBase("10.1.3.0", "255.255.255.0");
+    address.Assign(staDevices);
+    address.Assign(apDevices);
+
+
+    //Enable internetwork routing by configuring routing tables
+    Ipv4GlobalRoutingHelper::PopulateRoutingTables();
 
 
 
