@@ -28,9 +28,9 @@ main(int argc, char* argv[])
 
     //Create router nodes: Index 0=WiFi, 1=ISP
     NodeContainer routers;
-    routers.Create(2)
+    routers.Create(2);
 
-    PointToPointHelper routerLink;
+    PointToPointHelper routerHelper;
     routerHelper.SetDeviceAttribute("DataRate", StringValue("10Gbps"));
     routerHelper.SetChannelAttribute("Delay", StringValue("3ms"));
 
@@ -49,11 +49,11 @@ main(int argc, char* argv[])
     servers.Create(nIoT + 2);
 
 
-    
+
     //Create WiFi Connection Channel
     YansWifiChannelHelper channel = YansWifiChannelHelper::Default();
     YansWifiPhyHelper phy;
-    phy.SetChannel(channel.Create())
+    phy.SetChannel(channel.Create());
 
     phy.Set("Antennas", UintegerValue(2));
     phy.Set("ChannelSettings", StringValue("{0, 0, BAND_5GHZ, 0}"));
@@ -96,6 +96,12 @@ main(int argc, char* argv[])
     NetDeviceContainer csmaDevices;
     csmaDevices = csma.Install(csmaNodes);
 
+
+    //Set (constant) mobility model
+    MobilityHelper mobility;
+    mobility.SetMobilityModel("ns3::ConstantPositionMobilityModel");
+    mobility.Install(clients);
+    mobility.Install(wifiRouterNode);
 
 
     //Install Protocol Stack on all devices
