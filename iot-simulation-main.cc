@@ -1,4 +1,5 @@
 #include "iot-application.h"
+#include "stat-monitor.h"
 
 #include "ns3/core-module.h"
 #include "ns3/point-to-point-module.h"
@@ -15,6 +16,16 @@ using namespace ns3;
 
 NS_LOG_COMPONENT_DEFINE("IoTSimulation");
 
+
+//-----------------------------
+// Helper Functions for Tracing
+//-----------------------------
+
+void BulkTxHelper(uint64_t* counter, Ptr<const Packet> packet) {
+    *counter += packet->GetSize();
+}
+
+
 int
 main(int argc, char* argv[])
 {
@@ -29,7 +40,7 @@ main(int argc, char* argv[])
     LogComponentEnable("IoTSimulation", LOG_LEVEL_INFO);
     LogComponentEnable("IotApplication", LOG_LEVEL_INFO);    
 
-    uint32_t nIoT = 10;
+    uint32_t nIoT = 2;
     uint32_t nBulk = 2;
     std::string tcpTypeIoT = "cubic";
  
@@ -38,8 +49,8 @@ main(int argc, char* argv[])
     cmd.AddValue("tcpTypeIoT", "cubic or bbr", tcpTypeIoT);
     cmd.Parse(argc,argv);
 
-    RngSeedManager::SetSeed(26);
-    RngSeedManager::SetRun(05);
+    RngSeedManager::SetSeed(260);
+    RngSeedManager::SetRun(504);
 
     Config::SetDefault("ns3::TcpSocket::SndBufSize", UintegerValue(100 * 1024 * 1024));
 
@@ -172,11 +183,18 @@ main(int argc, char* argv[])
     Config::SetDefault("ns3::TcpL4Protocol::SocketType", StringValue("ns3::TcpCubic"));
 
     //Install Bulk Application on nBulk nodes (default: 2)
+    //Instantiate variables for storing the bulkByteCounters later on
     ApplicationContainer bulkApps;
+    std::vector<uint64_t*> bulkCounters;
 
     for (uint32_t i = 0; i < nBulk; ++i) {
         Address serverAddress(InetSocketAddress(csmaInterfaces.GetAddress(i + 1), basePort + i)); //i+1 because Router has index 0
 
+        //Immediatelly create tx socket trace
+        uint64_t* bulkCounter = new uint64_t(0);
+        bulkCounters.push_back(bulkCounter);
+
+        //Install Applications
         BulkSendHelper bulkHelper("ns3::TcpSocketFactory", serverAddress);
         bulkHelper.SetAttribute("MaxBytes", UintegerValue(0));  //0 = unlimited
 
@@ -185,6 +203,13 @@ main(int argc, char* argv[])
         app.Stop(Seconds(110.0));
 
         bulkApps.Add(app);
+
+        Ptr<BulkSendApplication> bulkApp = DynamicCast<BulkSendApplication>(app.Get(0));
+
+        bulkApp->TraceConnectWithoutContext(
+            "Tx",
+            MakeBoundCallback(&BulkTxHelper, bulkCounter)
+        );
     }   
     
 
@@ -230,8 +255,34 @@ main(int argc, char* argv[])
         iotApps.Add(app);
     }
 
+    //-----------------------------
+    // Create and Start StatMonitor
+    //-----------------------------
+
+    //Filename: measurements_{nIoT}_iot_tcp_{bbr|cubic}
+    std::string filename = "measurements_" + std::to_string(nIoT) + "_iot_tcp_" + tcpTypeIoT + "csv.";
+
+    //Instantiate StatMonitor
+    StatMonitor monitor(iotApps, bulkCounters, filename);
+
+    //------------------------------
+    // Connect traces to StatMonitor
+    //------------------------------
+
+    
 
 
+    //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    //Schedule StatMonitor measurements AFTER traces are being connected
+
+    //1st arg: duration of transient phase [s] (default: 10.0)
+    //2nd arg: interval length [s] (default: 10.0)
+    //3rd arg: number of relevant intervals: (default: 10)
+    monitor.ScheduleMeasurements(10.0, 10.0, 10);
+
+    //------------------------------
+    // Finally Start the Simulation
+    //------------------------------
 
     std::cout << "\n\n----------Successfully created topology, starting simulation----------\n";
 

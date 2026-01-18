@@ -15,6 +15,12 @@ class IotApplication: public Application {
 
         void Setup(Address destination, uint32_t payloadSize, Time sendInterval);
 
+        //Bytes Sent: relevant for tracking goodput
+        uint64_t GetBytesSent() const { return m_bytesSent; }
+
+        //needed for calculating goodput
+        double ActiveTimeWithinInterval(Time intervalStart, Time intervalEnd) const;
+
     private:
         //Methods
         // Override methods of class "Application"
@@ -27,8 +33,12 @@ class IotApplication: public Application {
         Address m_destination;
         uint32_t m_payloadSize;
         Time m_sendInterval;
+        uint64_t m_bytesSent; 
         bool m_running;
         EventId m_sendEvent;
+
+        //time intervals in which the iot app was transmitting packets (important for goodput)
+        std::vector<std::pair<Time, Time>> m_activeIntervals; 
 };
 
 }
