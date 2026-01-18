@@ -22,10 +22,10 @@ main(int argc, char* argv[])
     //LogComponentEnable("BulkSendApplication", LOG_LEVEL_INFO);
     //LogComponentEnable("PacketSink", LOG_LEVEL_INFO);
     //LogComponentEnable("TcpSocketBase", LOG_LEVEL_INFO);
-    LogComponentEnable("TcpCubic", LOG_LEVEL_INFO);
-    LogComponentEnable("TcpBbr", LOG_LEVEL_INFO);
+    //LogComponentEnable("TcpCubic", LOG_LEVEL_INFO);
+    //LogComponentEnable("TcpBbr", LOG_LEVEL_INFO);
     LogComponentEnable("IoTSimulation", LOG_LEVEL_INFO);
-    
+    LogComponentEnable("IotApplication", LOG_LEVEL_INFO);    
 
     uint32_t nIoT = 2;
     uint32_t nBulk = 2;
