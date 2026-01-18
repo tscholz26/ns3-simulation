@@ -21,6 +21,9 @@ class IotApplication: public Application {
         //needed for calculating goodput
         double ActiveTimeWithinInterval(Time intervalStart, Time intervalEnd) const;
 
+        //called if the packet sinks receive a rx trace
+        void NotifyPacketReceived(Ptr<const Packet> packet, const Address &from);
+
     private:
         //Methods
         // Override methods of class "Application"
@@ -39,6 +42,13 @@ class IotApplication: public Application {
 
         //time intervals in which the iot app was transmitting packets (important for goodput)
         std::vector<std::pair<Time, Time>> m_activeIntervals; 
+
+        //Map packet UIDs and their start time
+        std::map<uint64_t, Time> m_packetStartTimes;
+
+        //Store open sockets so they are not destroyed when going out of scope
+        //Map them to their packet UID so they can be closed when packet arrives
+        std::map<uint64_t, Ptr<Socket>> m_openSockets;
 };
 
 }

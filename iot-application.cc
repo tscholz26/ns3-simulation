@@ -48,14 +48,6 @@ IotApplication::StartApplication()
 
     m_running = true;
     
-    //Create socket
-    if (!m_socket) {
-        NS_LOG_INFO("IoT at t=" << Simulator::Now().GetSeconds() << ": Creating TCP socket on node " << GetNode()->GetId());
-        m_socket = Socket::CreateSocket(GetNode(), TcpSocketFactory::GetTypeId());
-        NS_LOG_INFO("IoT at t=" << Simulator::Now().GetSeconds() << ": Connecting to destination " << m_destination);
-        m_socket -> Connect(m_destination);       
-    }
-
     m_bytesSent = 0;
     SendPacket();
 }
@@ -70,30 +62,43 @@ IotApplication::StopApplication()
         Simulator::Cancel(m_sendEvent);
     }
 
-    if (m_socket)
-    {
-        m_socket->Close();
+    //Close remaining sockets
+    for (auto &sock : m_openSockets) {
+        sock.second->Close();
     }
+
+    //Todo: eventually add bytesSent of transmissions that are under way
+
+    m_openSockets.clear();
+    m_packetStartTimes.clear();
 }
 
 void
 IotApplication::SendPacket()
 {
-    NS_LOG_INFO("IoT at t=" << Simulator::Now().GetSeconds() << ": Sending packet:"
+    //NS_LOG_INFO("IoT at t=" << Simulator::Now().GetSeconds() << ": Sending packet:"
+    //        << " size=" << m_payloadSize << " bytes"
+    //        << ", sender: node " << GetNode()->GetId());
+
+    //Create new socket
+    Ptr<Socket> socket = Socket::CreateSocket(GetNode(), TcpSocketFactory::GetTypeId());
+    socket->Connect(m_destination);
+
+    //Create packet
+    Ptr<Packet> packet = Create<Packet>(m_payloadSize);
+    uint64_t uid = packet->GetUid();
+
+    //Transmission time starts now, therefore record timestamp and map it with packet UID
+    Time startTime = Simulator::Now();
+    m_packetStartTimes[uid] = startTime;
+    m_openSockets[uid] = socket;
+
+    NS_LOG_INFO("IoT at t=" << Simulator::Now().GetSeconds() << ": Sent packet:"
             << " size=" << m_payloadSize << " bytes"
+            << ", packet UID = " << packet->GetUid()
             << ", sender: node " << GetNode()->GetId());
 
-    //calculate start of a now activeInterval
-    Time startTime = Simulator::Now();
-
-    //Send one packet
-    Ptr<Packet> packet = Create<Packet>(m_payloadSize);
-    m_bytesSent += m_payloadSize;
-    m_socket->Send(packet);
-
-    //Calculate end of active interval, store it
-    Time endTime = Simulator::Now();
-    m_activeIntervals.push_back({startTime, endTime});
+    socket->Send(packet);
 
     if (m_running) {
         //Schedule next transmission via ns3 event simulator
@@ -107,6 +112,37 @@ IotApplication::SendPacket()
             this                            //Instance if IotApplication object that is calling the function
         );      
     }
+}
+
+void
+IotApplication::NotifyPacketReceived(Ptr<const Packet> packet, const Address &from)
+{
+    uint64_t packetUid = packet->GetUid();
+    auto timestamp = m_packetStartTimes.find(packetUid);
+    auto senderSocket = m_openSockets.find(packetUid);
+
+    if (timestamp == m_packetStartTimes.end() || senderSocket == m_openSockets.end()) {
+        // Corresponding packet/socket could not be found -> error
+        NS_LOG_WARN("Couldnt map packet or socket for packet uid " << packetUid);
+        return;
+    }
+
+    Time startTime = timestamp->second; //accesses the second value of the pair (uid, timestamp)
+    Time endTime = Simulator::Now();
+
+    // Store exact active transmission interval
+    m_activeIntervals.push_back({startTime, endTime});
+
+    // Update bytes sent
+    m_bytesSent += packet->GetSize();
+
+    // Close socket and cleanup maps
+    senderSocket->second->Close();
+    m_openSockets.erase(senderSocket);
+    m_packetStartTimes.erase(timestamp);
+
+    NS_LOG_INFO("IoT: Packet with UID " << packetUid << " reached server, "
+                 << " duration: " << (endTime - startTime).GetSeconds());
 }
 
 

@@ -41,8 +41,10 @@ main(int argc, char* argv[])
     LogComponentEnable("IotApplication", LOG_LEVEL_INFO);    
 
     uint32_t nIoT = 2;
-    uint32_t nBulk = 2;
+    uint32_t nBulk = 1;
     std::string tcpTypeIoT = "cubic";
+
+    double simulationDuration = 40.0;
  
     CommandLine cmd(__FILE__);
     cmd.AddValue("nIoT", "Number of IoT devices", nIoT);
@@ -52,14 +54,16 @@ main(int argc, char* argv[])
     RngSeedManager::SetSeed(260);
     RngSeedManager::SetRun(504);
 
-    Config::SetDefault("ns3::TcpSocket::SndBufSize", UintegerValue(100 * 1024 * 1024));
+    //for testing use 100 * 1024 instead of 100 * 1024 * 1024 because simulation will be faster
+    Config::SetDefault("ns3::TcpSocket::SndBufSize", UintegerValue(100 * 1024));
 
     //Create router nodes: Index 0=WiFi, 1=ISP
     NodeContainer routers;
     routers.Create(2);
 
     PointToPointHelper routerHelper;
-    routerHelper.SetDeviceAttribute("DataRate", StringValue("10Gbps"));
+    //for testing use 10Mbps instead of 10Gbps, because simulation will be faster
+    routerHelper.SetDeviceAttribute("DataRate", StringValue("10Mbps"));
     routerHelper.SetChannelAttribute("Delay", StringValue("3ms"));
 
     //Install router devices
@@ -173,7 +177,7 @@ main(int argc, char* argv[])
 
         ApplicationContainer app = sinkHelper.Install(servers.Get(i));
         app.Start(Seconds(0.0));
-        app.Stop(Seconds(110.0));
+        app.Stop(Seconds(simulationDuration));
 
         serverApps.Add(app);
     }
@@ -200,7 +204,7 @@ main(int argc, char* argv[])
 
         ApplicationContainer app = bulkHelper.Install(clients.Get(i)); //Bulk nodes = clients[0..nBulk-1]
         app.Start(Seconds(0.0));
-        app.Stop(Seconds(110.0));
+        app.Stop(Seconds(simulationDuration));
 
         bulkApps.Add(app);
 
@@ -255,12 +259,25 @@ main(int argc, char* argv[])
         iotApps.Add(app);
     }
 
+    //Connect Rx traces on packet sinks that are affiliated with IoT devices
+    for (uint32_t i = nBulk; i < (nIoT + nBulk); ++i) {
+        Ptr<Application> serverApp = serverApps.Get(i);
+        Ptr<PacketSink> sink = DynamicCast<PacketSink>(serverApp);
+
+        Ptr<IotApplication> iotApp = DynamicCast<IotApplication>(iotApps.Get(i - nBulk));
+
+        sink->TraceConnectWithoutContext(
+            "Rx",
+            MakeCallback(&IotApplication::NotifyPacketReceived, iotApp)
+        );
+    }
+
     //-----------------------------
     // Create and Start StatMonitor
     //-----------------------------
 
     //Filename: measurements_{nIoT}_iot_tcp_{bbr|cubic}
-    std::string filename = "measurements_" + std::to_string(nIoT) + "_iot_tcp_" + tcpTypeIoT + "csv.";
+    std::string filename = "measurements_" + std::to_string(nIoT) + "_iot_tcp_" + tcpTypeIoT + ".csv";
 
     //Instantiate StatMonitor
     StatMonitor monitor(iotApps, bulkCounters, filename);
@@ -278,7 +295,7 @@ main(int argc, char* argv[])
     //1st arg: duration of transient phase [s] (default: 10.0)
     //2nd arg: interval length [s] (default: 10.0)
     //3rd arg: number of relevant intervals: (default: 10)
-    monitor.ScheduleMeasurements(10.0, 10.0, 10);
+    monitor.ScheduleMeasurements(10.0, 10.0, 3);
 
     //------------------------------
     // Finally Start the Simulation
@@ -286,7 +303,7 @@ main(int argc, char* argv[])
 
     std::cout << "\n\n----------Successfully created topology, starting simulation----------\n";
 
-    Simulator::Stop(Seconds(110.0));
+    Simulator::Stop(Seconds(simulationDuration));
     Simulator::Run();
     Simulator::Destroy();
 
