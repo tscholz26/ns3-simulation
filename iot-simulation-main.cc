@@ -18,6 +18,8 @@ NS_LOG_COMPONENT_DEFINE("IoTSimulation");
 int
 main(int argc, char* argv[])
 {
+    std::cout << "\n\n----------Building topology of iot-simulation-main.cc...----------\n";
+
     //for testing purposes only
     //LogComponentEnable("BulkSendApplication", LOG_LEVEL_INFO);
     //LogComponentEnable("PacketSink", LOG_LEVEL_INFO);
@@ -27,7 +29,7 @@ main(int argc, char* argv[])
     LogComponentEnable("IoTSimulation", LOG_LEVEL_INFO);
     LogComponentEnable("IotApplication", LOG_LEVEL_INFO);    
 
-    uint32_t nIoT = 2;
+    uint32_t nIoT = 10;
     uint32_t nBulk = 2;
     std::string tcpTypeIoT = "cubic";
  
@@ -36,8 +38,8 @@ main(int argc, char* argv[])
     cmd.AddValue("tcpTypeIoT", "cubic or bbr", tcpTypeIoT);
     cmd.Parse(argc,argv);
 
-    RngSeedManager::SetSeed(2605);
-    RngSeedManager::SetRun(1);
+    RngSeedManager::SetSeed(26);
+    RngSeedManager::SetRun(05);
 
     Config::SetDefault("ns3::TcpSocket::SndBufSize", UintegerValue(100 * 1024 * 1024));
 
@@ -166,7 +168,6 @@ main(int argc, char* argv[])
     }
 
 
-
     //Use CUBIC for all TCP Sockets created from now on
     Config::SetDefault("ns3::TcpL4Protocol::SocketType", StringValue("ns3::TcpCubic"));
 
@@ -195,7 +196,12 @@ main(int argc, char* argv[])
         Config::SetDefault("ns3::TcpBbr::BwWindowLength", UintegerValue(60));
     }
 
-    
+    //Create Random Variable for IoT Applications Start time
+    Ptr<UniformRandomVariable> startTimeRNG = CreateObject<UniformRandomVariable>();
+    startTimeRNG->SetAttribute("Min", DoubleValue(0.0));
+    startTimeRNG->SetAttribute("Max", DoubleValue(10.0));
+
+
     //Install Applications on IoT Clients
     ApplicationContainer iotApps;
 
@@ -209,8 +215,16 @@ main(int argc, char* argv[])
         //Associate IoT node with it
         clients.Get(i)->AddApplication(app);
 
+        //Get Start time from random variable
+        double startTime = startTimeRNG->GetValue();
+
+        //Logging start time
+        NS_LOG_INFO("IoT: Device " << (i - nBulk + 1)
+                << " @Node " << clients.Get(i)->GetId()
+                << " Start time set to t=" << startTime << "s");
+
         //Set Start and Stop time
-        app->SetStartTime(Seconds(0.0));
+        app->SetStartTime(Seconds(startTime));
         app->SetStopTime(Seconds(110.0));
         
         iotApps.Add(app);
@@ -219,7 +233,7 @@ main(int argc, char* argv[])
 
 
 
-    std::cout << "\n\n----------Successfully compiled iot-simulation-main.cc!----------\n";
+    std::cout << "\n\n----------Successfully created topology, starting simulation----------\n";
 
     Simulator::Stop(Seconds(110.0));
     Simulator::Run();
