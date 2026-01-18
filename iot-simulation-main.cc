@@ -38,7 +38,8 @@ main(int argc, char* argv[])
     //LogComponentEnable("TcpCubic", LOG_LEVEL_INFO);
     //LogComponentEnable("TcpBbr", LOG_LEVEL_INFO);
     LogComponentEnable("IoTSimulation", LOG_LEVEL_INFO);
-    LogComponentEnable("IotApplication", LOG_LEVEL_INFO);    
+    LogComponentEnable("IotApplication", LOG_LEVEL_INFO);
+    LogComponentEnable("StatMonitor", LOG_LEVEL_INFO);    
 
     uint32_t nIoT = 2;
     uint32_t nBulk = 1;
@@ -259,18 +260,6 @@ main(int argc, char* argv[])
         iotApps.Add(app);
     }
 
-    //Connect Rx traces on packet sinks that are affiliated with IoT devices
-    for (uint32_t i = nBulk; i < (nIoT + nBulk); ++i) {
-        Ptr<Application> serverApp = serverApps.Get(i);
-        Ptr<PacketSink> sink = DynamicCast<PacketSink>(serverApp);
-
-        Ptr<IotApplication> iotApp = DynamicCast<IotApplication>(iotApps.Get(i - nBulk));
-
-        sink->TraceConnectWithoutContext(
-            "Rx",
-            MakeCallback(&IotApplication::NotifyPacketReceived, iotApp)
-        );
-    }
 
     //-----------------------------
     // Create and Start StatMonitor

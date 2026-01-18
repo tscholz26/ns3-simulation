@@ -4,6 +4,8 @@
 
 namespace ns3 {
 
+NS_LOG_COMPONENT_DEFINE("StatMonitor");
+
 StatMonitor::StatMonitor(ApplicationContainer iotApps, const std::vector<uint64_t*>& bulkCounters, const std::string &filename)
     :m_iotApps(iotApps),
      m_bulkByteCounters(bulkCounters),
@@ -26,7 +28,7 @@ StatMonitor::ScheduleMeasurements(double start, double length, uint32_t nInterva
     m_intervalLength = length;
     m_totalIntervals = nIntervals;
 
-    for (uint32_t i = 0; i < nIntervals; ++i) {
+    for (uint32_t i = 1; i <= nIntervals; ++i) {
         Simulator::Schedule(
             Seconds(start + i*length),
             &StatMonitor::Measure,
@@ -71,7 +73,6 @@ StatMonitor::CalcGoodput(double &goodputIot, double &goodputBulk) {
     double iStart = m_intervalStart + m_intervalLength * m_intervalCounter;
     double iEnd = iStart + m_intervalLength;
 
-
     //Iterate over IoT devices from IoT ApplicationContainer
     //Get bytes sent and active time by callling THE IOT APPLICATIONS member functions
     for (uint32_t i = 0; i < m_iotApps.GetN(); ++i) {
@@ -98,6 +99,11 @@ StatMonitor::CalcGoodput(double &goodputIot, double &goodputBulk) {
     } else {
         goodputIot = 0;
     }
+
+    NS_LOG_INFO("Goodput calculation: "
+                << " totalIotBytes = : " << totalIotBytes
+                << " m_prevIotBytes = " << m_prevIotBytes
+                << " iotActiveTime = " << iotActiveTime);
 
     //Update counters
     m_prevIotBytes = totalIotBytes;

@@ -7,53 +7,54 @@
 
 namespace ns3 {
 
-class IotApplication: public Application {
-    public:
-        //Methods
-        IotApplication();
-        virtual ~IotApplication();
+//store transmissionInfo for computing transmissions durations and keeping traack of pointers
+struct TransmissionInfo {
+    Ptr<Socket> socket;          // Socket used for this transmission
+    Time startTime;              // When transmission started
+    uint32_t expectedBytes;      // Payload size
+    uint32_t acknowledgedBytes = 0; // Bytes already
+};
 
-        void Setup(Address destination, uint32_t payloadSize, Time sendInterval);
+class IotApplication : public Application {
+public:
+    //Methods
+    IotApplication();
+    virtual ~IotApplication();
 
-        //Bytes Sent: relevant for tracking goodput
-        uint64_t GetBytesSent() const { return m_bytesSent; }
+    void Setup(Address destination, uint32_t payloadSize, Time sendInterval);
 
-        //needed for calculating goodput
-        double ActiveTimeWithinInterval(Time intervalStart, Time intervalEnd) const;
+    //Bytes Sent: relevant for tracking goodput
+    uint64_t GetBytesSent() const { return m_bytesSent; }
 
-        //called if the packet sinks receive a rx trace
-        void NotifyPacketReceived(Ptr<const Packet> packet, const Address &from);
+    //Needed for calculating goodput
+    double ActiveTimeWithinInterval(Time intervalStart, Time intervalEnd) const;
 
-    private:
-        //Methods
-        // Override methods of class "Application"
-        virtual void StartApplication() override;
-        virtual void StopApplication() override;
-        void SendPacket();
+private:
+    //Methods
+    virtual void StartApplication() override;
+    virtual void StopApplication() override;
+    void SendPacket();
 
-        //Attributes
-        Ptr<Socket> m_socket;
-        Address m_destination;
-        uint32_t m_payloadSize;
-        Time m_sendInterval;
-        uint64_t m_bytesSent; 
-        bool m_running;
-        EventId m_sendEvent;
+    //Trace callback for Tx events
+    void TransmissionTxTrace(Ptr<const Packet> packet,
+                             const TcpHeader &header,
+                             Ptr<const TcpSocketBase> socketBase);
 
-        //time intervals in which the iot app was transmitting packets (important for goodput)
-        std::vector<std::pair<Time, Time>> m_activeIntervals; 
+    //Attributes
+    Address m_destination;
+    uint32_t m_payloadSize;
+    Time m_sendInterval;
+    uint64_t m_bytesSent; 
+    bool m_running;
+    EventId m_sendEvent;
 
-        //Map packet UIDs and their start time
-        std::map<uint64_t, Time> m_packetStartTimes;
+    //time intervals in which the iot app was busy transmitting packets
+    std::vector<std::pair<Time, Time>> m_activeIntervals;
 
-        //Store open sockets so they are not destroyed when going out of scope
-        //Map them to their packet UID so they can be closed when packet arrives
-        std::map<uint64_t, Ptr<Socket>> m_openSockets;
+    //keep track of activeTransmissions and their corresponding sockets
+    std::map<Ptr<const TcpSocketBase>, TransmissionInfo> m_activeTransmissions;
 };
 
 }
 
 #endif
-
-
-
