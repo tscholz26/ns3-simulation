@@ -14,7 +14,17 @@ class StatMonitor: public Object {
         StatMonitor(ApplicationContainer iotApps, const std::vector<uint64_t*>& bulkCounters, const std::string &filename);
         
         void ScheduleMeasurements(double start, double length, uint32_t nIntervals);
-    
+
+		struct MacLayerInfo {
+			uint32_t queueLengthsSum = 0;   //Sum of the "fuellstande" of the queue at different sampling times
+            uint32_t nQueueSamples = 0;
+            uint32_t mdpuCountsSum = 0;     //Sum of the amount of mdpus per aggregated-mpdu in different sampled ampdus
+            uint32_t nMpduSamples = 0;
+		};
+
+        std::vector<MacLayerInfo> m_macLayersIot;
+        std::vector<MacLayerInfo> m_macLayersBulk;
+  
     private:
         void InitPrevBytes();
         void Measure();

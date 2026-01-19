@@ -1,5 +1,6 @@
 #include "iot-application.h"
 #include "stat-monitor.h"
+#include "mac-tracing.h"
 
 #include "ns3/core-module.h"
 #include "ns3/point-to-point-module.h"
@@ -261,6 +262,7 @@ main(int argc, char* argv[])
     }
 
 
+
     //-----------------------------
     // Create and Start StatMonitor
     //-----------------------------
@@ -271,10 +273,42 @@ main(int argc, char* argv[])
     //Instantiate StatMonitor
     StatMonitor monitor(iotApps, bulkCounters, filename);
 
-    //------------------------------
-    // Connect traces to StatMonitor
-    //------------------------------
+    //----------------------------------
+    // Connect MAC traces to StatMonitor
+    //----------------------------------
 
+    for (uint32_t i = 0; i < staDevices.GetN(); ++i) {
+        Ptr<WifiNetDevice> device = DynamicCast<WifiNetDevice>(staDevices.Get(i));
+        Ptr<WifiPhy> physicalLayer = device->GetPhy();
+        Ptr<WifiMac> macLayer = device->GetMac();
+        PointerValue ptr;
+        macLayer->GetAttribute("BE_Txop", ptr);                             //= the object that manages best effort transmissions
+        Ptr<QosTxop> transmissionController = ptr.Get<QosTxop>();            //accesses the queue and logic of the BE_Txop event
+        Ptr<WifiMacQueue> queue = transmissionController->GetWifiMacQueue(); //this finally accesses the queue of the devices mac layer
+
+        if (i < nBulk) {
+            queue->TraceConnectWithoutContext(
+                "PacketsInQueue",
+                MakeBoundCallback(&QueueModifiedBulk, i, &monitor)
+            );
+
+            physicalLayer->TraceConnectWithoutContext(
+                "PhyTxPsduBegin",
+                MakeBoundCallback(&AMpduCreatedBulk, i, &monitor)
+            );
+        } else {
+            queue->TraceConnectWithoutContext(
+                "PacketsInQueue",
+                MakeBoundCallback(&QueueModifiedIot, i-nBulk, &monitor)
+            );
+
+            physicalLayer->TraceConnectWithoutContext(
+                "PhyTxPsduBegin",
+                MakeBoundCallback(&AMpduCreatedIot, i-nBulk, &monitor)
+            );
+        }
+
+    }
 
 
 
