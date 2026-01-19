@@ -26,8 +26,9 @@ public:
     //Bytes Sent: relevant for tracking goodput
     uint64_t GetBytesSent() const { return m_bytesSent; }
 
-    //Needed for calculating goodput
+    //Needed for calculating statistics
     double ActiveTimeWithinInterval(Time intervalStart, Time intervalEnd) const;
+    double FCTWithinInterval(Time intervalStart, Time intervalEnd) const;    
 
 private:
     //Methods
@@ -36,9 +37,7 @@ private:
     void SendPacket();
 
     //Trace callback for Tx events
-    void TransmissionTxTrace(Ptr<const Packet> packet,
-                             const TcpHeader &header,
-                             Ptr<const TcpSocketBase> socketBase);
+    void TransmissionTxTrace(Ptr<const Packet> packet, const TcpHeader &header, Ptr<const TcpSocketBase> socketBase);
 
     //Attributes
     Address m_destination;

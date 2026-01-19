@@ -16,7 +16,7 @@ StatMonitor::StatMonitor(ApplicationContainer iotApps, const std::vector<uint64_
 {
     //Add header for csv file
     std::ofstream out(m_csvFile);
-    out << "tStart, Goodput IoT, Goodput Bulk\n";
+    out << "tStart, Goodput IoT, Goodput Bulk, Flow Completion Time\n";
     out.close();
 }
 
@@ -38,22 +38,38 @@ StatMonitor::ScheduleMeasurements(double start, double length, uint32_t nInterva
 
 void
 StatMonitor::Measure() {
+    double start = m_intervalStart + m_intervalCounter * m_intervalLength;
+    double end = start + m_intervalLength;
+
+    NS_LOG_INFO("\n\n---------------------------------------------------------------------------");
+    NS_LOG_INFO("----------------Calculating statistics for interval [" << start << "," << end << "]----------------");
+    NS_LOG_INFO("---------------------------------------------------------------------------\n");
+
     //Task 1: Compute Goodput
     double goodputIot = 0;
     double goodputBulk = 0;
     CalcGoodput(goodputIot, goodputBulk);
 
+    //Task 4: Compute Flow Completion Time of IoT Devices
+    double averageFCT = 0;
+    CalcFCT(averageFCT);
+
     //Save computed stats to csv file
     std::ofstream out(m_csvFile, std::ios_base::app);
 
-    out << m_intervalStart + m_intervalCounter * m_intervalLength   //Start time of interval
-        << ", " << goodputIot                                       //IoT Goodput
-        << ", " << goodputBulk                                      //Bulk Goodput
+    out << start                    //Start time of interval
+        << ", " << goodputIot       //IoT Goodput
+        << ", " << goodputBulk      //Bulk Goodput
+        << ", " << averageFCT       //IoT FCT
         << "\n";
 
     out.close();
 
     m_intervalCounter++;
+
+    NS_LOG_INFO("---------------------------------------------------------------------------");
+    NS_LOG_INFO("----------------Finished statistics for interval [" << start << "," << end << "]-------------------");
+    NS_LOG_INFO("---------------------------------------------------------------------------\n\n");
 }
 
 
@@ -61,6 +77,42 @@ StatMonitor::Measure() {
 //-----------------------------------------
 //Methods for computing specific statistics
 //-----------------------------------------
+void
+StatMonitor::CalcFCT(double &averageFCT) {
+    uint64_t nTotalFlows = 0;
+    double sumFCTs = 0.0;
+
+    //Calculate interval boundaries
+    double iStart = m_intervalStart + m_intervalLength * m_intervalCounter;
+    double iEnd = iStart + m_intervalLength;
+
+    //Iterate over IoT devices from IoT ApplicationContainer
+    //Calculate avg FCT per flow from method IotApplication::FCTWithinInterval
+    for (uint32_t i = 0; i < m_iotApps.GetN(); ++i) {
+        Ptr<Application> app = m_iotApps.Get(i);
+        Ptr<IotApplication> iotApp = DynamicCast<IotApplication>(app);
+        
+        double iFCT = iotApp->FCTWithinInterval(Seconds(iStart), Seconds(iEnd));
+
+        //add FCT of this device to total sum
+        sumFCTs += iFCT;
+
+        //only increase number of devices if iFCT > 0, otherwise averaging wont work
+        if (iFCT > 0.0) {
+            nTotalFlows++;
+        }    
+     }
+
+     //Store final result
+     averageFCT = sumFCTs / nTotalFlows;
+
+    NS_LOG_INFO("\n--------------------------------"
+             << "\nFCT calculation finished: "
+             << "\n   sumFCTs = : " << sumFCTs
+             << "\n   nTotalFlows = " << nTotalFlows
+             << "\n->RESULT: averageFCT = " << averageFCT
+             << "\n--------------------------------\n");
+}    
 
 void
 StatMonitor::CalcGoodput(double &goodputIot, double &goodputBulk) {
@@ -100,10 +152,13 @@ StatMonitor::CalcGoodput(double &goodputIot, double &goodputBulk) {
         goodputIot = 0;
     }
 
-    NS_LOG_INFO("Goodput calculation: "
-                << " totalIotBytes = : " << totalIotBytes
-                << " m_prevIotBytes = " << m_prevIotBytes
-                << " iotActiveTime = " << iotActiveTime);
+    NS_LOG_INFO("\n--------------------------------"
+                << "\nGoodput calculation finished: "
+                << "\n   totalIotBytes = : " << totalIotBytes
+                << "\n   m_prevIotBytes = " << m_prevIotBytes
+                << "\n   iotActiveTime = " << iotActiveTime
+                << "\n->RESULT: GOODPUT = " << goodputIot
+                <<"\n--------------------------------\n");
 
     //Update counters
     m_prevIotBytes = totalIotBytes;

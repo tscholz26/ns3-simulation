@@ -18,6 +18,7 @@ class StatMonitor: public Object {
     private:
         void Measure();
         void CalcGoodput(double &goodputIot, double &goodputBulk);
+        void CalcFCT(double &averageFCT);
 
         ApplicationContainer m_iotApps;
 

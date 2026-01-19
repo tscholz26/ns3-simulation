@@ -39,14 +39,14 @@ main(int argc, char* argv[])
     //LogComponentEnable("TcpBbr", LOG_LEVEL_INFO);
     LogComponentEnable("IoTSimulation", LOG_LEVEL_INFO);
     LogComponentEnable("IotApplication", LOG_LEVEL_INFO);
-    LogComponentEnable("StatMonitor", LOG_LEVEL_INFO);    
+    LogComponentEnable("StatMonitor", LOG_LEVEL_INFO);
 
     uint32_t nIoT = 2;
     uint32_t nBulk = 1;
     std::string tcpTypeIoT = "cubic";
 
-    double simulationDuration = 40.0;
- 
+    double simulationDuration = 110.0;
+
     CommandLine cmd(__FILE__);
     cmd.AddValue("nIoT", "Number of IoT devices", nIoT);
     cmd.AddValue("tcpTypeIoT", "cubic or bbr", tcpTypeIoT);
@@ -64,7 +64,7 @@ main(int argc, char* argv[])
 
     PointToPointHelper routerHelper;
     //for testing use 10Mbps instead of 10Gbps, because simulation will be faster
-    routerHelper.SetDeviceAttribute("DataRate", StringValue("10Mbps"));
+    routerHelper.SetDeviceAttribute("DataRate", StringValue("10Gbps"));
     routerHelper.SetChannelAttribute("Delay", StringValue("3ms"));
 
     //Install router devices
@@ -104,7 +104,7 @@ main(int argc, char* argv[])
 
     //Install WiFi Devices with MAC and PHY layers we just created
     NodeContainer wifiRouterNode = routers.Get(0);
-    
+
     NetDeviceContainer staDevices;
     mac.SetType("ns3::StaWifiMac", "Ssid", SsidValue(ssid), "ActiveProbing", BooleanValue(false));
     staDevices = wifi.Install(phy, mac, clients);
@@ -123,7 +123,7 @@ main(int argc, char* argv[])
 
     //Install CSMA devices on selected nodes
     CsmaHelper csma;
-    csma.SetChannelAttribute("DataRate", StringValue("20Gbps"));
+    csma.SetChannelAttribute("DataRate", StringValue("20Mbps"));
     //Todo?: hier noch delay einfuegen, um es realistisch zu machen?
 
     NetDeviceContainer csmaDevices;
@@ -215,8 +215,8 @@ main(int argc, char* argv[])
             "Tx",
             MakeBoundCallback(&BulkTxHelper, bulkCounter)
         );
-    }   
-    
+    }
+
 
     //Check if IoT Clients should be configured to use BBR
     //If not, the CUBIC configuration from earlier on will stay in place
@@ -256,7 +256,7 @@ main(int argc, char* argv[])
         //Set Start and Stop time
         app->SetStartTime(Seconds(startTime));
         app->SetStopTime(Seconds(110.0));
-        
+
         iotApps.Add(app);
     }
 
@@ -275,7 +275,7 @@ main(int argc, char* argv[])
     // Connect traces to StatMonitor
     //------------------------------
 
-    
+
 
 
     //!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
@@ -284,7 +284,7 @@ main(int argc, char* argv[])
     //1st arg: duration of transient phase [s] (default: 10.0)
     //2nd arg: interval length [s] (default: 10.0)
     //3rd arg: number of relevant intervals: (default: 10)
-    monitor.ScheduleMeasurements(10.0, 10.0, 3);
+    monitor.ScheduleMeasurements(10.0, 10.0, 10);
 
     //------------------------------
     // Finally Start the Simulation
