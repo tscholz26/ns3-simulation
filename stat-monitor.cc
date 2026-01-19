@@ -2,6 +2,12 @@
 #include "ns3/applications-module.h"
 #include <fstream>
 
+//imports for logging individual goodputs
+#include <sstream>
+#include <iomanip>
+
+
+
 namespace ns3 {
 
 NS_LOG_COMPONENT_DEFINE("StatMonitor");
@@ -10,13 +16,15 @@ StatMonitor::StatMonitor(ApplicationContainer iotApps, const std::vector<uint64_
     :m_iotApps(iotApps),
      m_bulkByteCounters(bulkCounters),
      m_csvFile(filename),
-     m_prevIotBytes(0),
-     m_prevBulkBytes(0),
      m_intervalCounter(0)
 {
+    //Resize arrays (reason: length is known at runtime, so its impossible to know sizes beforehand)
+    m_prevIotBytes.resize(m_iotApps.GetN(), 0);
+    m_prevBulkBytes.resize(m_bulkByteCounters.size(), 0);
+
     //Add header for csv file
     std::ofstream out(m_csvFile);
-    out << "tStart, Goodput IoT, Goodput Bulk, Flow Completion Time\n";
+    out << "tStart [s], Goodput IoT [KB/s], Goodput Bulk [KB/s], FCT IoT [s], Jain Fairness Index\n";
     out.close();
 }
 
@@ -50,12 +58,13 @@ StatMonitor::InitPrevBytes() {
     for (uint32_t i = 0; i < m_iotApps.GetN(); ++i) {
         Ptr<Application> app = m_iotApps.Get(i);
         Ptr<IotApplication> iotApp = DynamicCast<IotApplication>(app);
-        m_prevIotBytes += iotApp->GetBytesSent();
+        
+        m_prevIotBytes[i] = iotApp->GetBytesSent();
     }
             
     //Calculate prevBulkBytes
     for (uint32_t i = 0; i < m_bulkByteCounters.size(); ++i) {
-        m_prevBulkBytes += *(m_bulkByteCounters[i]);
+        m_prevBulkBytes[i] = *(m_bulkByteCounters[i]);
     }
 }
 
@@ -69,9 +78,11 @@ StatMonitor::Measure() {
     NS_LOG_INFO("---------------------------------------------------------------------------\n");
 
     //Task 1: Compute Goodput
+    //Task 5: Jain Fairness index: included in CalcGoodput method
     double goodputIot = 0;
     double goodputBulk = 0;
-    CalcGoodput(goodputIot, goodputBulk);
+    double jainFairness = 0;
+    CalcGoodput(goodputIot, goodputBulk, jainFairness);
 
     //Task 4: Compute Flow Completion Time of IoT Devices
     double averageFCT = 0;
@@ -84,6 +95,7 @@ StatMonitor::Measure() {
         << ", " << goodputIot       //IoT Goodput
         << ", " << goodputBulk      //Bulk Goodput
         << ", " << averageFCT       //IoT FCT
+        << ", " << jainFairness     //Jain Fairness Index
         << "\n";
 
     out.close();
@@ -100,6 +112,124 @@ StatMonitor::Measure() {
 //-----------------------------------------
 //Methods for computing specific statistics
 //-----------------------------------------
+
+void
+StatMonitor::CalcGoodput(double &goodputIot, double &goodputBulk, double &jainFairness) {
+
+    //Calculate time interval boundaries
+    double iStart = m_intervalStart + m_intervalLength * m_intervalCounter;
+    double iEnd = iStart + m_intervalLength;
+
+    //Init calculation for Jain Fairness
+    uint32_t nDevices = m_iotApps.GetN() + m_bulkByteCounters.size();
+    std::vector<double> goodputs(nDevices,0.0);
+
+    //Init Goodput sums
+    double iotGoodputSum = 0.0;
+    double bulkGoodputSum = 0.0;
+    uint32_t goodputIndex = 0;
+
+    //Iterate over IoT devices from IoT ApplicationContainer
+    //Get bytes sent and active time by callling THE IOT APPLICATIONS member functions
+    for (uint32_t i = 0; i < m_iotApps.GetN(); ++i) {
+        Ptr<Application> app = m_iotApps.Get(i);
+        Ptr<IotApplication> iotApp = DynamicCast<IotApplication>(app);
+
+        uint64_t bytesNow = iotApp->GetBytesSent();
+        uint64_t bytesPrev = m_prevIotBytes[i];
+        uint64_t bytesDiff = bytesNow - bytesPrev;
+
+        //calculate active time of the node within interval for calculating goodput later on
+        double iotActiveTime = iotApp->ActiveTimeWithinInterval(Seconds(iStart), Seconds(iEnd));
+        
+        double goodput = 0.0;
+        if (iotActiveTime > 0) {
+            goodput = bytesDiff / iotActiveTime / 1024.0;
+        }
+
+        goodputs[goodputIndex] = goodput;   //Store for Jain Fairness
+        goodputIndex++;
+        iotGoodputSum += goodput;           //Store for total goodput average calculation
+
+        //refresh the prevIotBytes value to make sure calculations work in next stat interval
+        m_prevIotBytes[i] = bytesNow;
+    }
+
+    //Iterate over socket trace totalBulkBytes
+    //Sum up the counted bytes that are already stored in the socket trace
+    for (uint32_t i = 0; i < m_bulkByteCounters.size(); ++i) {
+        uint64_t bytesNow = *(m_bulkByteCounters[i]);
+        uint64_t bytesPrev = m_prevBulkBytes[i];
+        uint64_t bytesDiff = bytesNow - bytesPrev;
+
+        double goodput = bytesDiff / m_intervalLength / 1024.0;
+
+        goodputs[goodputIndex] = goodput;   //Store for Jain Fairness
+        goodputIndex++;
+        bulkGoodputSum += goodput;          //Store for total goodput average calculation
+
+        //refresh prevBulkBytes
+        m_prevBulkBytes[i] = bytesNow;
+    }
+
+    //calculate final goodput avg based on individual goodputs
+    goodputIot = iotGoodputSum / m_iotApps.GetN();
+    goodputBulk = bulkGoodputSum / m_bulkByteCounters.size();
+
+    //CALCULATE JAIN FAIRNESS INDEX
+    double sumOfGoodputs = 0.0;
+    double sumOfSquares = 0.0;
+
+    for (uint32_t n = 0; n < nDevices; ++n) {
+        sumOfGoodputs += goodputs[n];
+        sumOfSquares += goodputs[n] * goodputs[n];
+    }
+
+    jainFairness = (sumOfGoodputs * sumOfGoodputs) / ( nDevices * sumOfSquares); 
+
+    //LOGGING; PLEASE IGNORE REST OF THE METHOD...
+    NS_LOG_INFO("\n--------------------------------------------------------"
+                << "\nGoodput calculation finished: "
+                << "\n   IoT Goodput Sum  (KB/s): " << iotGoodputSum
+                << "\n   Bulk Goodput Sum (KB/s): " << bulkGoodputSum
+                << "\n"
+                << "\n   Average IoT Goodput  (KB/s): " << goodputIot
+                << "\n   Average Bulk Goodput (KB/s): " << goodputBulk
+                << "\n");
+
+    std::ostringstream iotStream;
+    iotStream << std::fixed << std::setprecision(2);
+    iotStream << "   Individual IoT goodputs (KB/s): [";
+    for (uint32_t i = 0; i < m_iotApps.GetN(); ++i) {
+        iotStream << goodputs[i];
+        if (i + 1 < m_iotApps.GetN()) {
+            iotStream << ", ";
+        }
+    }
+    iotStream << "]";
+    NS_LOG_INFO(iotStream.str());
+
+    std::ostringstream bulkStream;
+    bulkStream << std::fixed << std::setprecision(2);
+    bulkStream << "   Individual Bulk goodputs (KB/s): [";
+    for (uint32_t i = 0; i < m_bulkByteCounters.size(); ++i) {
+        bulkStream << goodputs[i + m_iotApps.GetN()];
+        if (i + 1 < m_bulkByteCounters.size()) {
+            bulkStream << ", ";
+        }
+    }
+    bulkStream << "]";
+    NS_LOG_INFO(bulkStream.str());
+
+    NS_LOG_INFO("--------------------------------------------------------\n");
+
+    NS_LOG_INFO("--------------------------------------------------------"
+                << "\nCalculated Jain Fairness based on goodputs: "
+                << "\n  RESULT: jain = " << jainFairness
+                << "\n--------------------------------------------------------\n");
+
+}
+
 void
 StatMonitor::CalcFCT(double &averageFCT) {
     uint64_t nTotalFlows = 0;
@@ -131,61 +261,10 @@ StatMonitor::CalcFCT(double &averageFCT) {
 
     NS_LOG_INFO("\n--------------------------------"
              << "\nFCT calculation finished: "
-             << "\n   sumFCTs = : " << sumFCTs
+             << "\n   sumFCTs = : " << sumFCTs << "s"
              << "\n   nTotalFlows = " << nTotalFlows
-             << "\n->RESULT: averageFCT = " << averageFCT
+             << "\n->RESULT: averageFCT = " << averageFCT << "s"
              << "\n--------------------------------\n");
-}    
-
-void
-StatMonitor::CalcGoodput(double &goodputIot, double &goodputBulk) {
-    //Aggregate the sum all bytes sent, iterating over all the devices
-    uint64_t totalIotBytes = 0;
-    uint64_t totalBulkBytes = 0;
-
-    //Calculate IoT active time within interval boundaries
-    double iotActiveTime = 0;
-    double iStart = m_intervalStart + m_intervalLength * m_intervalCounter;
-    double iEnd = iStart + m_intervalLength;
-
-    //Iterate over IoT devices from IoT ApplicationContainer
-    //Get bytes sent and active time by callling THE IOT APPLICATIONS member functions
-    for (uint32_t i = 0; i < m_iotApps.GetN(); ++i) {
-        Ptr<Application> app = m_iotApps.Get(i);
-        Ptr<IotApplication> iotApp = DynamicCast<IotApplication>(app);
-        totalIotBytes += iotApp->GetBytesSent();
-
-        //calculate active time
-        iotActiveTime += iotApp->ActiveTimeWithinInterval(Seconds(iStart), Seconds(iEnd));
-    }
-
-    //Iterate over socket trace totalBulkBytes
-    //Sum up the counted bytes that are already stored in the socket trace
-    for (uint32_t i = 0; i < m_bulkByteCounters.size(); ++i) {
-        totalBulkBytes += *(m_bulkByteCounters[i]);
-    }
-
-    //goodput  = (Bytes sent ONLY in the current interval) / Time             Convert to KB/s
-    goodputBulk = (totalBulkBytes - m_prevBulkBytes)       / m_intervalLength / 1024.0;
-
-    //IoT goodput: use active time instead of total time; if activeTime = 0 RETURN GOODPUT = 0
-    if (iotActiveTime > 0) {
-        goodputIot = (totalIotBytes - m_prevIotBytes) / iotActiveTime / 1024.0;
-    } else {
-        goodputIot = 0;
-    }
-
-    NS_LOG_INFO("\n--------------------------------"
-                << "\nGoodput calculation finished: "
-                << "\n   totalIotBytes = : " << totalIotBytes
-                << "\n   m_prevIotBytes = " << m_prevIotBytes
-                << "\n   iotActiveTime = " << iotActiveTime
-                << "\n->RESULT: GOODPUT = " << goodputIot
-                <<"\n--------------------------------\n");
-
-    //Update counters
-    m_prevIotBytes = totalIotBytes;
-    m_prevBulkBytes = totalBulkBytes;
-}
+}  
 
 }

@@ -18,7 +18,7 @@ class StatMonitor: public Object {
     private:
         void InitPrevBytes();
         void Measure();
-        void CalcGoodput(double &goodputIot, double &goodputBulk);
+        void CalcGoodput(double &goodputIot, double &goodputBulk, double &jainFairness);
         void CalcFCT(double &averageFCT);
 
         ApplicationContainer m_iotApps;
@@ -29,8 +29,9 @@ class StatMonitor: public Object {
         std::string m_csvFile;
 
         //Store number of Bytes of previous interval to be able to compute the difference later
-        uint64_t m_prevIotBytes;
-        uint64_t m_prevBulkBytes;
+        //Store them PER_DEVICE to calculate individual goodputs later
+        std::vector<uint64_t> m_prevIotBytes;
+        std::vector<uint64_t> m_prevBulkBytes;
 
         uint32_t m_intervalCounter;
 

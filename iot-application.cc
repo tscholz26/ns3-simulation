@@ -138,11 +138,11 @@ double IotApplication::ActiveTimeWithinInterval(Time intervalStart, Time interva
         Time tStart = transmission.first;
         Time tEnd = transmission.second;
 
-        NS_LOG_INFO("found transmission interval: start=" << tStart.GetSeconds() 
-                    << ", end=" << tEnd.GetSeconds());
+        //NS_LOG_INFO("found transmission interval: start=" << tStart.GetSeconds() 
+        //            << ", end=" << tEnd.GetSeconds());
 
         if (tEnd <= intervalStart) {
-            NS_LOG_INFO("   skipped: ends too early");
+            //NS_LOG_INFO("   skipped: ends too early");
             continue;
         } 
         
@@ -153,10 +153,12 @@ double IotApplication::ActiveTimeWithinInterval(Time intervalStart, Time interva
         if (effectiveEnd > effectiveStart) {
             double duration = (effectiveEnd - effectiveStart).GetSeconds();
             activeTime += duration;
+            NS_LOG_INFO("added transmission interval: start=" << tStart.GetSeconds() 
+                    << ", end=" << tEnd.GetSeconds());
             NS_LOG_INFO("   counted duration: " << duration);
-        } else {
+        } /*else {
             NS_LOG_INFO("   skipped, no overlap with search interval");
-        }    
+        } */   
 
         lastTransmissionEnd = std::max(lastTransmissionEnd, effectiveEnd);
     }
@@ -180,16 +182,16 @@ double IotApplication::FCTWithinInterval(Time intervalStart, Time intervalEnd) c
 
         //IMPORTANT: ONLY CONSIDER FLOWS THAT HAVE BEEN STARTED AND FINISHED WITHIN THE INTERVAL
 
-        NS_LOG_INFO("found transmission interval: start=" << tStart.GetSeconds() 
-                    << ", end=" << tEnd.GetSeconds());
+        //NS_LOG_INFO("found transmission interval: start=" << tStart.GetSeconds() 
+        //            << ", end=" << tEnd.GetSeconds());
 
         if (tStart < intervalStart) {
-            NS_LOG_INFO("   skipped: starts too early");
+            //NS_LOG_INFO("   skipped: starts too early");
             continue;
         } 
 
         if (tEnd > intervalEnd) {
-            NS_LOG_INFO("   skipped: transmission didnt finish within interval");
+            //NS_LOG_INFO("   skipped: transmission didnt finish within interval");
             continue;
         }
         
@@ -198,7 +200,9 @@ double IotApplication::FCTWithinInterval(Time intervalStart, Time intervalEnd) c
         if (duration > 0.0) {
             totalTransmissionTime += duration;
             totalTransmissionCount++;
-            NS_LOG_INFO("   counted duration: " << duration);
+            NS_LOG_INFO("added transmission interval: start=" << tStart.GetSeconds() 
+                    << ", end=" << tEnd.GetSeconds());
+            NS_LOG_INFO("   counted duration: " << duration << "s");
         }
     }
 
