@@ -28,11 +28,34 @@ StatMonitor::ScheduleMeasurements(double start, double length, uint32_t nInterva
     m_intervalLength = length;
     m_totalIntervals = nIntervals;
 
+    //Init prevIotBytes and prevBulkBytes when the first stat interval starts
+    Simulator::Schedule(
+        Seconds(start),
+        &StatMonitor::InitPrevBytes,
+        this);
+
     for (uint32_t i = 1; i <= nIntervals; ++i) {
         Simulator::Schedule(
             Seconds(start + i*length),
             &StatMonitor::Measure,
             this);
+    }
+}
+
+void
+StatMonitor::InitPrevBytes() {
+    //IMPORTANT: IN THE FIRST ITERATION, INITIALIZE prevIotBytes and prevBulkBytes
+
+    //Calculate prevIotBytes
+    for (uint32_t i = 0; i < m_iotApps.GetN(); ++i) {
+        Ptr<Application> app = m_iotApps.Get(i);
+        Ptr<IotApplication> iotApp = DynamicCast<IotApplication>(app);
+        m_prevIotBytes += iotApp->GetBytesSent();
+    }
+            
+    //Calculate prevBulkBytes
+    for (uint32_t i = 0; i < m_bulkByteCounters.size(); ++i) {
+        m_prevBulkBytes += *(m_bulkByteCounters[i]);
     }
 }
 

@@ -41,8 +41,8 @@ main(int argc, char* argv[])
     LogComponentEnable("IotApplication", LOG_LEVEL_INFO);
     LogComponentEnable("StatMonitor", LOG_LEVEL_INFO);
 
-    uint32_t nIoT = 2;
-    uint32_t nBulk = 1;
+    uint32_t nIoT = 4;
+    uint32_t nBulk = 2;
     std::string tcpTypeIoT = "cubic";
 
     double simulationDuration = 110.0;
@@ -56,7 +56,7 @@ main(int argc, char* argv[])
     RngSeedManager::SetRun(504);
 
     //for testing use 100 * 1024 instead of 100 * 1024 * 1024 because simulation will be faster
-    Config::SetDefault("ns3::TcpSocket::SndBufSize", UintegerValue(100 * 1024));
+    Config::SetDefault("ns3::TcpSocket::SndBufSize", UintegerValue(100 * 1024 * 1024));
 
     //Create router nodes: Index 0=WiFi, 1=ISP
     NodeContainer routers;
@@ -72,7 +72,7 @@ main(int argc, char* argv[])
     routerDevices = routerHelper.Install(routers);
 
 
-    //Create 2 Bulk and {nIoT} IoT-Devices
+    //Create {nBulk} Bulk and {nIoT} IoT-Devices
     NodeContainer clients;
     clients.Create(nIoT + nBulk);
 
@@ -123,7 +123,7 @@ main(int argc, char* argv[])
 
     //Install CSMA devices on selected nodes
     CsmaHelper csma;
-    csma.SetChannelAttribute("DataRate", StringValue("20Mbps"));
+    csma.SetChannelAttribute("DataRate", StringValue("20Gbps"));
     //Todo?: hier noch delay einfuegen, um es realistisch zu machen?
 
     NetDeviceContainer csmaDevices;

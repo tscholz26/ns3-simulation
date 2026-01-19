@@ -82,8 +82,8 @@ void IotApplication::SendPacket() {
     //Create and send packet
     Ptr<Packet> packet = Create<Packet>(m_payloadSize);
     NS_LOG_INFO("IoT at t=" << Simulator::Now().GetSeconds()
-                << ": Sent packet of size " << m_payloadSize
-                << " bytes, sender: node " << GetNode()->GetId());
+                << ": Node " << GetNode()->GetId()
+                << " Sent packet of size " << m_payloadSize << " bytes");
     socket->Send(packet);
 
     if (m_running)

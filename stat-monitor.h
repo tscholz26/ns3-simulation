@@ -16,6 +16,7 @@ class StatMonitor: public Object {
         void ScheduleMeasurements(double start, double length, uint32_t nIntervals);
     
     private:
+        void InitPrevBytes();
         void Measure();
         void CalcGoodput(double &goodputIot, double &goodputBulk);
         void CalcFCT(double &averageFCT);
@@ -24,7 +25,7 @@ class StatMonitor: public Object {
 
         //Direct access to bulkByteCounters
         std::vector<uint64_t*> m_bulkByteCounters;
-        
+
         std::string m_csvFile;
 
         //Store number of Bytes of previous interval to be able to compute the difference later
