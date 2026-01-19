@@ -29,7 +29,7 @@ namespace ns3 {
     //PSDU = physical layer service data unit = unit the physical layer gets
     //the content of the PSDU is the aggregated MPDUs, which is called A-MPDU
     void
-    AMpduCreatedIot(uint32_t index, StatMonitor* monitor, WifiConstPsduMap psduMap, const WifiTxVector &txVector, double txPowerW) {
+    AMpduCreatedIot(uint32_t index, StatMonitor* monitor, WifiConstPsduMap psduMap, const WifiTxVector txVector, double txPowerW) {
         //Iterate over psduMap to count nMpdus
         for (const auto& [staId, psdu] : psduMap) {
             uint32_t nMpdus = psdu->GetNMpdus();
@@ -42,7 +42,7 @@ namespace ns3 {
 
     //just like above, but for bulk
     void
-    AMpduCreatedBulk(uint32_t index, StatMonitor* monitor, WifiConstPsduMap psduMap, const WifiTxVector &txVector, double txPowerW) {
+    AMpduCreatedBulk(uint32_t index, StatMonitor* monitor, WifiConstPsduMap psduMap, const WifiTxVector txVector, double txPowerW) {
         //Iterate over psduMap to count nMpdus
         for (const auto& [staId, psdu] : psduMap) {
             uint32_t nMpdus = psdu->GetNMpdus();

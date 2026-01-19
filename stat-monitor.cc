@@ -22,6 +22,10 @@ StatMonitor::StatMonitor(ApplicationContainer iotApps, const std::vector<uint64_
     m_prevIotBytes.resize(m_iotApps.GetN(), 0);
     m_prevBulkBytes.resize(m_bulkByteCounters.size(), 0);
 
+    //also resize mac layer vectors
+    m_macLayersIot.resize(m_iotApps.GetN());
+    m_macLayersBulk.resize(m_bulkByteCounters.size());
+
     //Add header for csv file
     std::ofstream out(m_csvFile);
     out << "tStart [s], Goodput IoT [KB/s], Goodput Bulk [KB/s], FCT IoT [s], Jain Fairness Index\n";
