@@ -1,3 +1,7 @@
+/*Copy paste start command for quick access
+  ./ns3 run "scratch/ns3-simulation/iot-simulation-main.cc --nIoT=6"
+*/
+
 #include "iot-application.h"
 #include "stat-monitor.h"
 #include "mac-tracing.h"
