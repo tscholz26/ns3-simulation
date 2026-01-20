@@ -26,8 +26,14 @@ NS_LOG_COMPONENT_DEFINE("IoTSimulation");
 // Helper Functions for Tracing
 //-----------------------------
 
-void BulkTxHelper(uint64_t* counter, Ptr<const Packet> packet) {
-    *counter += packet->GetSize();
+void PacketRxBulk(uint64_t* counter, Ptr<const Packet> packet, const Address&) {
+    uint64_t packetSize = packet->GetSize();
+    *counter += packetSize;
+}
+
+void PacketRxIot(Ptr<IotApplication> iotApp, Ptr<const Packet> packet, const Address& address) {
+    uint64_t packetSize = packet->GetSize();
+    iotApp->ServerRxBytesIot(packetSize);
 }
 
 
@@ -193,16 +199,11 @@ main(int argc, char* argv[])
     Config::SetDefault("ns3::TcpL4Protocol::SocketType", StringValue("ns3::TcpCubic"));
 
     //Install Bulk Application on nBulk nodes (default: 2)
-    //Instantiate variables for storing the bulkByteCounters later on
     ApplicationContainer bulkApps;
-    std::vector<uint64_t*> bulkCounters;
+    
 
     for (uint32_t i = 0; i < nBulk; ++i) {
         Address serverAddress(InetSocketAddress(csmaInterfaces.GetAddress(i + 1), basePort + i)); //i+1 because Router has index 0
-
-        //Immediatelly create tx socket trace
-        uint64_t* bulkCounter = new uint64_t(0);
-        bulkCounters.push_back(bulkCounter);
 
         //Install Applications
         BulkSendHelper bulkHelper("ns3::TcpSocketFactory", serverAddress);
@@ -213,13 +214,6 @@ main(int argc, char* argv[])
         app.Stop(Seconds(simulationDuration));
 
         bulkApps.Add(app);
-
-        Ptr<BulkSendApplication> bulkApp = DynamicCast<BulkSendApplication>(app.Get(0));
-
-        bulkApp->TraceConnectWithoutContext(
-            "Tx",
-            MakeBoundCallback(&BulkTxHelper, bulkCounter)
-        );
     }
 
 
@@ -269,6 +263,40 @@ main(int argc, char* argv[])
             Config::SetDefault("ns3::TcpBbr::BwWindowLength",UintegerValue(60));
         } else {
             Config::Set(path.str(), TypeIdValue(TcpCubic::GetTypeId()));
+        }
+    }
+
+    
+    //--------------------------------------------
+    // Create and Connect Rx Traces on all servers
+    //--------------------------------------------
+
+    //init bulk byte counters
+    std::vector<uint64_t*> bulkCounters;
+
+    for (uint32_t i = 0; i < (nIoT + nBulk); ++i) {
+        //extract packet sink
+        Ptr<Application> serverApp = serverApps.Get(i);
+        Ptr<PacketSink> sink = DynamicCast<PacketSink>(serverApp);
+        
+        if (i < nBulk) {
+            //BULK DEVICE SERVERS:
+            uint64_t* bulkCounter = new uint64_t(0);    //Create counter for this bulk sink and add it to the array of counters
+            bulkCounters.push_back(bulkCounter);
+
+            sink->TraceConnectWithoutContext(
+                "Rx",
+                MakeBoundCallback(&PacketRxBulk, bulkCounter)
+            );
+        } else {
+            //IOT APP SERVERS:
+            Ptr<IotApplication> iotApp = DynamicCast<IotApplication>(iotApps.Get(i - nBulk));
+
+            sink->TraceConnectWithoutContext(
+                "Rx",
+                MakeBoundCallback(&PacketRxIot, iotApp)
+            );
+            
         }
     }
 

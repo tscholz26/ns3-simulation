@@ -29,8 +29,8 @@ StatMonitor::StatMonitor(ApplicationContainer iotApps, const std::vector<uint64_
     //Add header for csv file
     std::ofstream out(m_csvFile);
     out << "tStart [s], "
-        << "Goodput IoT [KB/s], "
-        << "Goodput Bulk [KB/s], "
+        << "Goodput IoT [MB/s], "
+        << "Goodput Bulk [MB/s], "
         << "Queue IoT [frames], "
         << "Queue Bulk [frames], "
         << "Anzahl Mpdu pro AMpdu IoT, "
@@ -134,15 +134,15 @@ StatMonitor::Measure() {
     //Save computed stats to csv file
     std::ofstream out(m_csvFile, std::ios_base::app);
 
-    out << start                    //Start time of interval
-        << ", " << goodputIot       //IoT Goodput
-        << ", " << goodputBulk      //Bulk Goodput
-        << ", " << averageFCT       //IoT FCT
-        << ", " << jainFairness     //Jain Fairness Index
-        << ", " << avgQueueIot      //Fuellstand IoT
-        << ", " << avgQueueBulk     //Fuellstand Bulk
+    out << start                        //Start time of interval
+        << ", " << goodputIot           //IoT Goodput
+        << ", " << goodputBulk          //Bulk Goodput
+        << ", " << avgQueueIot          //Fuellstand IoT
+        << ", " << avgQueueBulk         //Fuellstand Bulk
         << ", " << avgAmpduSizeIot      //Anz Agg Frames IoT
         << ", " << avgAmpduSizeBulk     //Anz Agg Frames Bulk
+        << ", " << averageFCT           //IoT FCT
+        << ", " << jainFairness         //Jain Fairness Index
         << "\n";
 
     out.close();
@@ -191,7 +191,7 @@ StatMonitor::CalcGoodput(double &goodputIot, double &goodputBulk, double &jainFa
         
         double goodput = 0.0;
         if (iotActiveTime > 0) {
-            goodput = bytesDiff / iotActiveTime / 1024.0;
+            goodput = bytesDiff / iotActiveTime / 1024.0 / 1024.0;
         }
 
         goodputs[goodputIndex] = goodput;   //Store for Jain Fairness
@@ -209,7 +209,7 @@ StatMonitor::CalcGoodput(double &goodputIot, double &goodputBulk, double &jainFa
         uint64_t bytesPrev = m_prevBulkBytes[i];
         uint64_t bytesDiff = bytesNow - bytesPrev;
 
-        double goodput = bytesDiff / m_intervalLength / 1024.0;
+        double goodput = bytesDiff / m_intervalLength / 1024.0 / 1024.0;
 
         goodputs[goodputIndex] = goodput;   //Store for Jain Fairness
         goodputIndex++;
@@ -237,16 +237,16 @@ StatMonitor::CalcGoodput(double &goodputIot, double &goodputBulk, double &jainFa
     //LOGGING; PLEASE IGNORE REST OF THE METHOD...
     NS_LOG_INFO("\n--------------------------------------------------------"
                 << "\nGoodput calculation finished: "
-                << "\n   IoT Goodput Sum  (KB/s): " << iotGoodputSum
-                << "\n   Bulk Goodput Sum (KB/s): " << bulkGoodputSum
+                << "\n   IoT Goodput Sum  (MB/s): " << iotGoodputSum
+                << "\n   Bulk Goodput Sum (MB/s): " << bulkGoodputSum
                 << "\n"
-                << "\n   Average IoT Goodput  (KB/s): " << goodputIot
-                << "\n   Average Bulk Goodput (KB/s): " << goodputBulk
+                << "\n   Average IoT Goodput  (MB/s): " << goodputIot
+                << "\n   Average Bulk Goodput (MB/s): " << goodputBulk
                 << "\n");
 
     std::ostringstream iotStream;
     iotStream << std::fixed << std::setprecision(2);
-    iotStream << "   Individual IoT goodputs (KB/s): [";
+    iotStream << "   Individual IoT goodputs (MB/s): [";
     for (uint32_t i = 0; i < m_iotApps.GetN(); ++i) {
         iotStream << goodputs[i];
         if (i + 1 < m_iotApps.GetN()) {
@@ -258,7 +258,7 @@ StatMonitor::CalcGoodput(double &goodputIot, double &goodputBulk, double &jainFa
 
     std::ostringstream bulkStream;
     bulkStream << std::fixed << std::setprecision(2);
-    bulkStream << "   Individual Bulk goodputs (KB/s): [";
+    bulkStream << "   Individual Bulk goodputs (MB/s): [";
     for (uint32_t i = 0; i < m_bulkByteCounters.size(); ++i) {
         bulkStream << goodputs[i + m_iotApps.GetN()];
         if (i + 1 < m_bulkByteCounters.size()) {

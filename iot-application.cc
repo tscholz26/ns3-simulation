@@ -66,12 +66,6 @@ void IotApplication::SendPacket() {
     //IN THIS CASE: CALCULATE info.startTime BEFORE THIS CONNECTING PROCEDURE
     socket->Connect(m_destination);
 
-    //Attach trace
-    socket->TraceConnectWithoutContext(
-        "Tx",
-        MakeCallback(&IotApplication::TransmissionTxTrace, this)
-    );
-
     //Create transmission info struct
     TransmissionInfo info;
     info.socket = socket;
@@ -100,30 +94,42 @@ void IotApplication::SendPacket() {
     }
 }
 
-void IotApplication::TransmissionTxTrace(Ptr<const Packet> packet, const TcpHeader &header, Ptr<const TcpSocketBase> socketBase) {
-    auto transmission = m_activeTransmissions.find(socketBase);
-    if (transmission == m_activeTransmissions.end()) return;
 
-    TransmissionInfo &info = transmission->second;
-    info.acknowledgedBytes += packet->GetSize();
+void
+IotApplication::ServerRxBytesIot(uint64_t bytes)
+{
+    //std::cout << "Node " << GetNode()->GetId() << " got ACK for " << bytes << " bytes at time " << Simulator::Now().GetSeconds() << "s" << std::endl;
 
-    if (info.acknowledgedBytes >= info.expectedBytes)
-    {
-        Time endTime = Simulator::Now();
-        m_activeIntervals.push_back({info.startTime, endTime});
-        m_bytesSent += info.expectedBytes;
+    //take the first transmission within m_activeTransmissions
+    if (m_activeTransmissions.empty()) {
+        NS_LOG_ERROR("  --!!ERROR!! couldnt find active transmissions even though more bytes were acked -- ");
+        return;
+    } else {
+        auto transmission = m_activeTransmissions.begin();
+        TransmissionInfo &info = transmission->second;
 
-        NS_LOG_INFO("IoT at t=" << Simulator::Now().GetSeconds()
-                    << ": Node " << GetNode()->GetId()
-                    << " finished transmission, duration=" << (endTime - info.startTime).GetSeconds());
+        info.acknowledgedBytes += bytes;
 
-        // Close socket
-        if (info.socket)
-            info.socket->Close();
+        //check if packet is now fully acked
+        if (info.acknowledgedBytes >= info.expectedBytes) {
+            Time endTime = Simulator::Now();
+            m_activeIntervals.push_back({info.startTime, endTime});
+            m_bytesSent += info.expectedBytes;
 
-        m_activeTransmissions.erase(transmission);
+            NS_LOG_INFO("IoT at t=" << Simulator::Now().GetSeconds()
+                        << ": Node " << GetNode()->GetId()
+                        << " finished transmission, duration=" << (endTime - info.startTime).GetSeconds());
+
+            // Close socket
+            if (info.socket)
+                info.socket->Close();
+
+            m_activeTransmissions.erase(transmission);
+        }
+
     }
 }
+
 
 double IotApplication::ActiveTimeWithinInterval(Time intervalStart, Time intervalEnd) const {
     double activeTime = 0.0;
