@@ -28,7 +28,15 @@ StatMonitor::StatMonitor(ApplicationContainer iotApps, const std::vector<uint64_
 
     //Add header for csv file
     std::ofstream out(m_csvFile);
-    out << "tStart [s], Goodput IoT [KB/s], Goodput Bulk [KB/s], FCT IoT [s], Jain Fairness Index\n";
+    out << "tStart [s], "
+        << "Goodput IoT [KB/s], "
+        << "Goodput Bulk [KB/s], "
+        << "Queue IoT [frames], "
+        << "Queue Bulk [frames], "
+        << "Anzahl Mpdu pro AMpdu IoT, "
+        << "Anzahl Mpdu pro AMpdu Bulk, "
+        << "FCT IoT [s], "
+        << "Jain Fairness Index\n";
     out.close();
 }
 
@@ -43,7 +51,7 @@ StatMonitor::ScheduleMeasurements(double start, double length, uint32_t nInterva
     //Init prevIotBytes and prevBulkBytes when the first stat interval starts
     Simulator::Schedule(
         Seconds(start),
-        &StatMonitor::InitPrevBytes,
+        &StatMonitor::InitAfterTransientPhase,
         this);
 
     for (uint32_t i = 1; i <= nIntervals; ++i) {
@@ -55,7 +63,7 @@ StatMonitor::ScheduleMeasurements(double start, double length, uint32_t nInterva
 }
 
 void
-StatMonitor::InitPrevBytes() {
+StatMonitor::InitAfterTransientPhase() {
     //IMPORTANT: IN THE FIRST ITERATION, INITIALIZE prevIotBytes and prevBulkBytes
 
     //Calculate prevIotBytes
@@ -70,7 +78,30 @@ StatMonitor::InitPrevBytes() {
     for (uint32_t i = 0; i < m_bulkByteCounters.size(); ++i) {
         m_prevBulkBytes[i] = *(m_bulkByteCounters[i]);
     }
+
+    //also empty everything that has been saved to the mac layer statistics so far
+    this->ResetMacStats();
 }
+
+//Helper function that sets all mac statistics to zero to start with a fresh interval
+void
+StatMonitor::ResetMacStats()
+{
+    for (auto& device : m_macLayersIot) {
+        device.queueLengthsSum = 0;
+        device.nQueueSamples = 0;
+        device.mdpuCountsSum = 0;
+        device.nMpduSamples = 0;
+    }
+
+    for (auto& device : m_macLayersBulk) {
+        device.queueLengthsSum = 0;
+        device.nQueueSamples = 0;
+        device.mdpuCountsSum = 0;
+        device.nMpduSamples = 0;
+    }
+}
+
 
 void
 StatMonitor::Measure() {
@@ -88,6 +119,14 @@ StatMonitor::Measure() {
     double jainFairness = 0;
     CalcGoodput(goodputIot, goodputBulk, jainFairness);
 
+    //Task 2: Füllstand der aggregierten Datenframes der Sicherungsschicht
+    //Task 3: Anzahl der aggregierten Datenframes der Sicherungsschicht
+    double avgQueueIot = 0;
+    double avgQueueBulk = 0;
+    double avgAmpduSizeIot = 0;
+    double avgAmpduSizeBulk = 0;
+    CalcMacStats(avgQueueIot, avgQueueBulk, avgAmpduSizeIot, avgAmpduSizeBulk);
+
     //Task 4: Compute Flow Completion Time of IoT Devices
     double averageFCT = 0;
     CalcFCT(averageFCT);
@@ -100,6 +139,10 @@ StatMonitor::Measure() {
         << ", " << goodputBulk      //Bulk Goodput
         << ", " << averageFCT       //IoT FCT
         << ", " << jainFairness     //Jain Fairness Index
+        << ", " << avgQueueIot      //Fuellstand IoT
+        << ", " << avgQueueBulk     //Fuellstand Bulk
+        << ", " << avgAmpduSizeIot      //Anz Agg Frames IoT
+        << ", " << avgAmpduSizeBulk     //Anz Agg Frames Bulk
         << "\n";
 
     out.close();
@@ -232,6 +275,71 @@ StatMonitor::CalcGoodput(double &goodputIot, double &goodputBulk, double &jainFa
                 << "\n  RESULT: jain = " << jainFairness
                 << "\n--------------------------------------------------------\n");
 
+}
+
+
+void
+StatMonitor::CalcMacStats(double &avgQueueIot, double &avgQueueBulk, double &avgAmpduSizeIot, double &avgAmpduSizeBulk) {
+    
+    //Iot
+    double queueAvgSumIot = 0.0;
+    double ampduAvgSumIot = 0.0;
+    uint32_t nIotDevices = 0;
+
+    for (const auto& device : m_macLayersIot) {
+
+        //calc device-average of queue
+        if (device.nQueueSamples > 0) {
+            queueAvgSumIot += static_cast<double>(device.queueLengthsSum) / device.nQueueSamples;
+        }
+
+        //calc device-average of A-MPDU size
+        if (device.nMpduSamples > 0) {
+            ampduAvgSumIot += static_cast<double>(device.mdpuCountsSum) / device.nMpduSamples;
+        }
+
+        nIotDevices++;
+    }
+
+    
+    //Bulk
+    double queueAvgSumBulk = 0.0;
+    double ampduAvgSumBulk = 0.0;
+    uint32_t nBulkDevices = 0;
+
+    for (const auto& device : m_macLayersBulk) {
+
+        if (device.nQueueSamples > 0) {
+            queueAvgSumBulk += static_cast<double>(device.queueLengthsSum) / device.nQueueSamples;
+        }
+
+        if (device.nMpduSamples > 0) {
+            ampduAvgSumBulk += static_cast<double>(device.mdpuCountsSum) / device.nMpduSamples;
+        }
+
+        nBulkDevices++;
+    }
+
+    //Calculate and store final results
+    avgQueueIot = queueAvgSumIot / nIotDevices;
+    avgAmpduSizeIot = ampduAvgSumIot / nIotDevices;
+    avgQueueBulk = queueAvgSumBulk / nBulkDevices;
+    avgAmpduSizeBulk = ampduAvgSumBulk / nBulkDevices;
+
+    //IMPORTANT: clear stats to make sure we start fresh in the next interval
+    this->ResetMacStats();
+    
+    NS_LOG_INFO("\n---------------------------------------------"
+            << "\nCalculated MAC layer statistics:"
+            << "\n"
+            << "\n IoT devices:"
+            << "\n   Avg queue length: " << avgQueueIot << " frames"
+            << "\n   Avg A-MPDU size: " << avgAmpduSizeIot << " MPDUs"
+            << "\n"
+            << "\n Bulk devices:"
+            << "\n   Avg queue length: " << avgQueueBulk << " frames"
+            << "\n   Avg A-MPDU size: " << avgAmpduSizeBulk << " MPDUs"
+            << "\n---------------------------------------------\n");
 }
 
 void

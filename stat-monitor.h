@@ -26,9 +26,11 @@ class StatMonitor: public Object {
         std::vector<MacLayerInfo> m_macLayersBulk;
   
     private:
-        void InitPrevBytes();
+        void InitAfterTransientPhase();
+        void ResetMacStats();
         void Measure();
         void CalcGoodput(double &goodputIot, double &goodputBulk, double &jainFairness);
+        void CalcMacStats(double &avgQueueIot, double &avgQueueBulk, double &avgAmpduSizeIot, double &avgAmpduSizeBulk);
         void CalcFCT(double &averageFCT);
 
         ApplicationContainer m_iotApps;
