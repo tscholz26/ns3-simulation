@@ -1,5 +1,5 @@
 /*Copy paste start command for quick access
-  ./ns3 run "scratch/ns3-simulation/iot-simulation-main.cc --nIoT=6"
+  ./ns3 run "scratch/ns3-simulation/iot-simulation-main.cc --nIoT=6 --tcpTypeIoT=bbr"
 */
 
 #include "iot-application.h"
@@ -54,7 +54,7 @@ main(int argc, char* argv[])
 
     CommandLine cmd(__FILE__);
     cmd.AddValue("nIoT", "Number of IoT devices", nIoT);
-    cmd.AddValue("tcpTypeIoT", "cubic or bbr", tcpTypeIoT);
+    cmd.AddValue("tcpTypeIoT", "cubic or bbr", tcpTypeIoT);  //if this matches "bbr" we use bbr, otherwise we use cubic
     cmd.Parse(argc,argv);
 
     RngSeedManager::SetSeed(260);
@@ -189,7 +189,7 @@ main(int argc, char* argv[])
     }
 
 
-    //Use CUBIC for all TCP Sockets created from now on
+    //Use CUBIC for the bulk sockets
     Config::SetDefault("ns3::TcpL4Protocol::SocketType", StringValue("ns3::TcpCubic"));
 
     //Install Bulk Application on nBulk nodes (default: 2)
@@ -223,19 +223,10 @@ main(int argc, char* argv[])
     }
 
 
-    //Check if IoT Clients should be configured to use BBR
-    //If not, the CUBIC configuration from earlier on will stay in place
-    if (tcpTypeIoT == "bbr") {
-        Config::SetDefault("ns3::TcpL4Protocol::SocketType", StringValue("ns3::TcpBbr"));
-        Config::SetDefault("ns3::TcpBbr::RttWindowLength", TimeValue(Seconds(2)));
-        Config::SetDefault("ns3::TcpBbr::BwWindowLength", UintegerValue(60));
-    }
-
     //Create Random Variable for IoT Applications Start time
     Ptr<UniformRandomVariable> startTimeRNG = CreateObject<UniformRandomVariable>();
     startTimeRNG->SetAttribute("Min", DoubleValue(0.0));
     startTimeRNG->SetAttribute("Max", DoubleValue(10.0));
-
 
     //Install Applications on IoT Clients
     ApplicationContainer iotApps;
@@ -263,6 +254,22 @@ main(int argc, char* argv[])
         app->SetStopTime(Seconds(110.0));
 
         iotApps.Add(app);
+    }
+
+    //Configure Protocol for IoT Nodes
+    //Important: we need to explicitly change the nodes SocketType
+    for (uint32_t i = nBulk; i < nBulk + nIoT; ++i) {
+        std::ostringstream path;
+        path << "/NodeList/" << clients.Get(i)->GetId()
+            << "/$ns3::TcpL4Protocol/SocketType";
+
+        if (tcpTypeIoT == "bbr") {
+            Config::Set(path.str(), TypeIdValue(TcpBbr::GetTypeId()));
+            Config::SetDefault("ns3::TcpBbr::RttWindowLength",TimeValue(Seconds(2)));
+            Config::SetDefault("ns3::TcpBbr::BwWindowLength",UintegerValue(60));
+        } else {
+            Config::Set(path.str(), TypeIdValue(TcpCubic::GetTypeId()));
+        }
     }
 
 
