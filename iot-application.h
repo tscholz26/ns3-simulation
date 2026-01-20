@@ -30,14 +30,14 @@ public:
     double ActiveTimeWithinInterval(Time intervalStart, Time intervalEnd) const;
     double FCTWithinInterval(Time intervalStart, Time intervalEnd) const;    
 
+    //Trace callback: call if server received bytes of this application
+    void ServerRxBytesIot(uint64_t bytes);
+
 private:
     //Methods
     virtual void StartApplication() override;
     virtual void StopApplication() override;
     void SendPacket();
-
-    //Trace callback for Tx events
-    void TransmissionTxTrace(Ptr<const Packet> packet, const TcpHeader &header, Ptr<const TcpSocketBase> socketBase);
 
     //Attributes
     Address m_destination;

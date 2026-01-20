@@ -30,6 +30,11 @@ void BulkTxHelper(uint64_t* counter, Ptr<const Packet> packet) {
     *counter += packet->GetSize();
 }
 
+void PacketRxIot(Ptr<IotApplication> iotApp, Ptr<const Packet> packet, const Address& address) {
+    uint64_t packetSize = packet->GetSize();
+    iotApp->ServerRxBytesIot(packetSize);
+}
+
 
 int
 main(int argc, char* argv[])
@@ -269,6 +274,24 @@ main(int argc, char* argv[])
             Config::SetDefault("ns3::TcpBbr::BwWindowLength",UintegerValue(60));
         } else {
             Config::Set(path.str(), TypeIdValue(TcpCubic::GetTypeId()));
+        }
+    }
+
+    
+    //connect rx traces to sinks
+    for (uint32_t i = 0; i < (nIoT + nBulk); ++i) {
+        
+        Ptr<Application> serverApp = serverApps.Get(i);
+        Ptr<PacketSink> sink = DynamicCast<PacketSink>(serverApp);
+        
+        if (i >= nBulk) {
+            //Iot Devices
+            Ptr<IotApplication> iotApp = DynamicCast<IotApplication>(iotApps.Get(i - nBulk));
+
+            sink->TraceConnectWithoutContext(
+                "Rx",
+                MakeBoundCallback(&PacketRxIot, iotApp)
+            );
         }
     }
 
