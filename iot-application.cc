@@ -135,9 +135,9 @@ double IotApplication::ActiveTimeWithinInterval(Time intervalStart, Time interva
     double activeTime = 0.0;
     Time lastTransmissionEnd = intervalStart;
 
-    NS_LOG_INFO("ActiveTimeWithinInterval called: intervalStart=" 
+    /*NS_LOG_INFO("ActiveTimeWithinInterval called: intervalStart=" 
                 << intervalStart.GetSeconds() << ", intervalEnd=" 
-                << intervalEnd.GetSeconds());
+                << intervalEnd.GetSeconds());*/
 
     for (const auto &transmission : m_activeIntervals)
     {
@@ -159,9 +159,9 @@ double IotApplication::ActiveTimeWithinInterval(Time intervalStart, Time interva
         if (effectiveEnd > effectiveStart) {
             double duration = (effectiveEnd - effectiveStart).GetSeconds();
             activeTime += duration;
-            NS_LOG_INFO("added transmission interval: start=" << tStart.GetSeconds() 
+            /*NS_LOG_INFO("added transmission interval: start=" << tStart.GetSeconds() 
                     << ", end=" << tEnd.GetSeconds());
-            NS_LOG_INFO("   counted duration: " << duration);
+            NS_LOG_INFO("   counted duration: " << duration);*/
         } /*else {
             NS_LOG_INFO("   skipped, no overlap with search interval");
         } */   
@@ -177,9 +177,9 @@ double IotApplication::FCTWithinInterval(Time intervalStart, Time intervalEnd) c
     double totalTransmissionTime = 0.0;
     uint32_t totalTransmissionCount = 0;
 
-    NS_LOG_INFO("FCTWithinInterval called: intervalStart=" 
+    /*NS_LOG_INFO("FCTWithinInterval called: intervalStart=" 
                 << intervalStart.GetSeconds() << ", intervalEnd=" 
-                << intervalEnd.GetSeconds());
+                << intervalEnd.GetSeconds());*/
 
     for (const auto &transmission : m_activeIntervals)
     {
@@ -206,9 +206,9 @@ double IotApplication::FCTWithinInterval(Time intervalStart, Time intervalEnd) c
         if (duration > 0.0) {
             totalTransmissionTime += duration;
             totalTransmissionCount++;
-            NS_LOG_INFO("added transmission interval: start=" << tStart.GetSeconds() 
+            /*NS_LOG_INFO("added transmission interval: start=" << tStart.GetSeconds() 
                     << ", end=" << tEnd.GetSeconds());
-            NS_LOG_INFO("   counted duration: " << duration << "s");
+            NS_LOG_INFO("   counted duration: " << duration << "s");*/
         }
     }
 
