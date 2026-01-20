@@ -134,15 +134,15 @@ StatMonitor::Measure() {
     //Save computed stats to csv file
     std::ofstream out(m_csvFile, std::ios_base::app);
 
-    out << start                    //Start time of interval
-        << ", " << goodputIot       //IoT Goodput
-        << ", " << goodputBulk      //Bulk Goodput
-        << ", " << averageFCT       //IoT FCT
-        << ", " << jainFairness     //Jain Fairness Index
-        << ", " << avgQueueIot      //Fuellstand IoT
-        << ", " << avgQueueBulk     //Fuellstand Bulk
+    out << start                        //Start time of interval
+        << ", " << goodputIot           //IoT Goodput
+        << ", " << goodputBulk          //Bulk Goodput
+        << ", " << avgQueueIot          //Fuellstand IoT
+        << ", " << avgQueueBulk         //Fuellstand Bulk
         << ", " << avgAmpduSizeIot      //Anz Agg Frames IoT
         << ", " << avgAmpduSizeBulk     //Anz Agg Frames Bulk
+        << ", " << averageFCT           //IoT FCT
+        << ", " << jainFairness         //Jain Fairness Index
         << "\n";
 
     out.close();
