@@ -79,19 +79,6 @@ void IotApplication::SendPacket() {
                 << ": Node " << GetNode()->GetId()
                 << " Sent packet of size " << m_payloadSize << " bytes");
     socket->Send(packet);
-
-    if (m_running)
-    {
-        NS_LOG_INFO("IoT at t=" << Simulator::Now().GetSeconds()
-                    << ": Node " << GetNode()->GetId()
-                    << " Scheduling next packet in " << m_sendInterval.GetSeconds() << "s");
-
-        m_sendEvent = Simulator::Schedule(
-            m_sendInterval,
-            &IotApplication::SendPacket,
-            this
-        );
-    }
 }
 
 
@@ -125,6 +112,20 @@ IotApplication::ServerRxBytesIot(uint64_t bytes)
                 info.socket->Close();
 
             m_activeTransmissions.erase(transmission);
+
+            //After receiving packet, schedule the next one in 1.5s
+            if (m_running)
+            {
+                NS_LOG_INFO("IoT at t=" << Simulator::Now().GetSeconds()
+                            << ": Node " << GetNode()->GetId()
+                            << " Scheduling next packet in " << m_sendInterval.GetSeconds() << "s");
+
+                m_sendEvent = Simulator::Schedule(
+                    m_sendInterval,
+                    &IotApplication::SendPacket,
+                    this
+                );
+            }
         }
 
     }

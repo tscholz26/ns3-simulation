@@ -1,5 +1,8 @@
 #!/bin/bash
 
+LOGFILE="iot_simulation_full.log"
+exec &> "$LOGFILE"
+
 NS3ROOT="../../../ns3"
 SCRIPT="scratch/ns3-simulation/iot-simulation-main.cc"
 IOT_VALUES=(2 4 6 8 10)
