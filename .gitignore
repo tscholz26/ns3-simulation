@@ -1,2 +1,5 @@
 .idea/
 *.cc:Zone.Identifier
+
+#python virtualenv
+ns3-env/
