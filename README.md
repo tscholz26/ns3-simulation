@@ -1,6 +1,6 @@
 # NS-3 IoT WiFi6 Simulation
 
-This repository contains an NS-3 simulation of an IoT network using WiFi6. The simulation models multiple nodes communicating with an access point, generates traffic, and collects metrics such as throughput, packet loss, and delay.
+This repository contains an ns-3 simulation of a WiFi 6 network, in which Bulk- and Mice devices compete for bandwidth. The simulation models those devices communicating with one server each, connected over one bottleneck link. During the simulation, we collect metrics such as Goodput, Flow Completion Time and Fairness, which are evaluated and plotted later on.
 
 ## Getting Started
 
